@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private var dialog by mutableStateOf<PanelDialog?>(null)
     private var availableRelease by mutableStateOf<String?>(null)
     private val ringOptions = mutableStateListOf<PanelAction>()
+    private val archive by lazy { RingArchive(this) }
     private val snapshots by lazy { RingSnapshots(this) }
     private val pending = ArrayDeque<Reading>()
     private var autoSync by mutableStateOf(false)
@@ -121,7 +122,12 @@ class MainActivity : ComponentActivity() {
                 PanelSection(title, metrics.map { metric ->
                     PanelMetric(metric.title, values[metric] ?: "Sem leitura",
                         PanelAction(metric.label, ready) { runMetric(metric) },
-                        if (metric == Reading.WORKOUT) PanelAction("Ver sessões salvas", true) { showWorkouts() } else null)
+                        when (metric) {
+                            Reading.WORKOUT -> PanelAction("Ver sessões salvas", true) { showWorkouts() }
+                            Reading.STEPS, Reading.SLEEP, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
+                            Reading.HRV, Reading.STRESS -> PanelAction("Histórico salvo", selected != null) { showArchive(metric) }
+                            else -> null
+                        })
                 })
             }
             RingPanel(
@@ -151,6 +157,21 @@ class MainActivity : ComponentActivity() {
                 if (!isDestroyed) availableRelease = release
             }
         }, "colmi-release-check").start()
+    }
+
+    private fun showArchive(metric: Reading) {
+        val ring = snapshots.address ?: return
+        val dates = archive.dates(ring, metric.name)
+        val title = metric.title.substringBefore(" de hoje")
+        if (dates.isEmpty()) {
+            historyDialog(title, "Nenhum registro salvo. Sincronize com o anel para importar os dias disponíveis.")
+            return
+        }
+        val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        val labels = dates.map { LocalDate.parse(it).format(formatter) }
+        dialog = PanelDialog.Choice(title, labels) { index ->
+            dialog = archive.read(ring, metric.name, dates[index], "$title · ${labels[index]}")
+        }
     }
 
     private fun runMetric(metric: Reading) {
@@ -662,6 +683,10 @@ class MainActivity : ComponentActivity() {
                     val result = String.format(java.util.Locale("pt", "BR"),
                         "%,d passos\n%.2f km · %.1f kcal estimadas", it.steps, it.meters / 1000.0,
                         it.milliKilocalories / 1000.0)
+                    val rows = steps.byTime().entries.joinToString("\n") { (slot, total) ->
+                        "${clockLabel(slot * 15)} · ${total.steps} passos"
+                    }
+                    archive.save(snapshots.address, "STEPS", dayOffset, "$result\n\n$rows")
                     finishReading("Atividade atualizada.", result)
                     if (detailsRequested && visible) {
                         val slots = steps.byTime()
@@ -716,12 +741,13 @@ class MainActivity : ComponentActivity() {
         val result = if (valid.isEmpty()) "Sem registros para hoje"
         else "${valid.last()}$unit · última leitura\n${valid.min()}–${valid.max()}$unit · ${valid.size} amostras"
         finishReading("Histórico atualizado.", result.replace("para hoje", "nesse dia"))
-        if (detailsRequested && visible) {
+        if (valid.isNotEmpty()) {
             val interval = if (reading == Reading.HEART_HISTORY) pulseHistory.interval else 30
             val indexed = samples.withIndex().filter { it.value in valid && it.index * interval < 1440 }
                 .associate { it.index to it.value }
             val rows = indexed.entries.joinToString("\n") { (index, value) -> "${clockLabel(index * interval)} · $value$unit" }
-            historyDialog("${reading.title.substringBefore(" de hoje")} · ${historyDate()}",
+            archive.save(snapshots.address, reading.name, dayOffset, "$result\n\n$rows")
+            if (detailsRequested && visible) historyDialog("${reading.title.substringBefore(" de hoje")} · ${historyDate()}",
                 if (rows.isEmpty()) "Sem registros nesse dia" else "$result\n\n$rows", indexed, 1439 / interval)
         }
     }
@@ -729,7 +755,7 @@ class MainActivity : ComponentActivity() {
     private fun appendHistory(payload: ByteArray) {
         val result = if (reading == Reading.SLEEP) {
             val nights = sleepNights(payload).sortedBy { it.daysAgo }
-            if (detailsRequested) nights.forEach { night ->
+            nights.forEach { night ->
                 val date = LocalDate.now().minusDays(night.daysAgo.toLong())
                 var minute = night.start
                 val startedYesterday = night.start > night.end
@@ -740,11 +766,13 @@ class MainActivity : ComponentActivity() {
                     "$time · ${names[stage] ?: "Sem classificação"} · ${duration(length)}"
                 }
                 val startDay = (if (startedYesterday) date.minusDays(1) else date).format(DateTimeFormatter.ofPattern("dd/MM"))
-                sleepCharts.add(SleepChartData(
+                val chart = SleepChartData(
                     "$startDay · ${clockLabel(night.start)} → ${dayLabel(night.daysAgo)} · ${clockLabel(night.end)}",
                     night.segments.toList()
-                ))
-                sleepDetails.add("$startDay · ${clockLabel(night.start)} → ${dayLabel(night.daysAgo)} · ${clockLabel(night.end)}\n$timeline")
+                )
+                archive.save(snapshots.address, "SLEEP", night.daysAgo, timeline, chart)
+                if (detailsRequested) sleepCharts.add(chart)
+                if (detailsRequested) sleepDetails.add("$startDay · ${clockLabel(night.start)} → ${dayLabel(night.daysAgo)} · ${clockLabel(night.end)}\n$timeline")
             }
             nights.firstOrNull()?.let { night ->
                 snapshots.save("SYNC_SLEEP", duration(night.stages.subList(2, 5).sum()) + " · " + dayLabel(night.daysAgo))
@@ -762,9 +790,11 @@ class MainActivity : ComponentActivity() {
             }
             days.joinToString(if (detailsRequested) "\n\n" else "\n") { day ->
                 val summary = "${dayLabel(day.daysAgo)} · ${day.minimum}–${day.maximum}% · ${day.hours} h com registros"
-                if (!detailsRequested) summary else summary + "\n" + day.hourly.entries.joinToString("\n") {
+                val details = summary + "\n" + day.hourly.entries.joinToString("\n") {
                     (hour, range) -> "${clockLabel(hour * 60)} · ${range.first}–${range.last}%"
                 }
+                archive.save(snapshots.address, "OXYGEN_HISTORY", day.daysAgo, details)
+                if (detailsRequested) details else summary
             }
         }
         if (result.isNotEmpty()) {

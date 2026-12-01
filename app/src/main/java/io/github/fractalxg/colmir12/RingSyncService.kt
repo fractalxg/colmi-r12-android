@@ -45,6 +45,7 @@ class RingSyncService : Service() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    private val archive by lazy { RingArchive(this) }
     private val snapshots by lazy { RingSnapshots(this) }
     private val bluetooth by lazy { getSystemService(BluetoothManager::class.java) }
     private val alarm by lazy { getSystemService(AlarmManager::class.java) }
@@ -311,12 +312,25 @@ class RingSyncService : Service() {
         val valid = values.filter { it in range }
         if (valid.isEmpty()) return "Sem registros para hoje"
         if (request == Metric.HEART) snapshots.save("SYNC_HEART", "${valid.last()} bpm")
-        return "${valid.last()}$unit · última leitura\n${valid.min()}–${valid.max()}$unit · ${valid.size} amostras"
+        val result = "${valid.last()}$unit · última leitura\n${valid.min()}–${valid.max()}$unit · ${valid.size} amostras"
+        val interval = if (request == Metric.HEART) samples.interval else 30
+        val details = values.withIndex().filter { it.value in range && it.index * interval < 1440 }
+            .joinToString("\n") { "${archiveClock(it.index * interval)} · ${it.value}$unit" }
+        archive.save(snapshots.address, request.key, 0, "$result\n\n$details")
+        return result
     }
 
     private fun finishBigHistory() {
         val result = if (metric == Metric.SLEEP) {
             val list = nights.values.sortedBy { it.daysAgo }
+            list.forEach { night ->
+                val date = LocalDate.now().minusDays(night.daysAgo.toLong())
+                val start = if (night.start > night.end) date.minusDays(1) else date
+                val chart = SleepChartData("$start · ${archiveClock(night.start)} → $date · ${archiveClock(night.end)}", night.segments)
+                val stages = night.stages
+                archive.save(snapshots.address, "SLEEP", night.daysAgo,
+                    "Leve ${duration(stages[2])} · Profundo ${duration(stages[3])}\nREM ${duration(stages[4])} · Acordado ${duration(stages[5])}", chart)
+            }
             list.firstOrNull()?.let {
                 snapshots.save("SYNC_SLEEP", "${duration(it.stages.subList(2, 5).sum())} · ${day(it.daysAgo)}")
             }
@@ -327,11 +341,20 @@ class RingSyncService : Service() {
             }
         } else {
             val list = oxygen.values.sortedBy { it.daysAgo }
+            list.forEach { day ->
+                val details = day.hourly.entries.joinToString("\n") { (hour, range) ->
+                    "${archiveClock(hour * 60)} · ${range.first}–${range.last}%"
+                }
+                archive.save(snapshots.address, "OXYGEN_HISTORY", day.daysAgo, details)
+            }
             list.firstOrNull()?.let { snapshots.save("SYNC_OXYGEN", "${it.minimum}–${it.maximum}% · ${day(it.daysAgo)}") }
             list.joinToString("\n") { "${day(it.daysAgo)} · ${it.minimum}–${it.maximum}% · ${it.hours} h com registros" }
         }
         finish(result.ifEmpty { "Sem registros armazenados" })
     }
+
+    private fun archiveClock(minutes: Int): String =
+        String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 
     private fun day(offset: Int): String =
         LocalDate.now().minusDays(offset.toLong()).format(DateTimeFormatter.ofPattern("dd/MM"))
@@ -341,6 +364,12 @@ class RingSyncService : Service() {
 
     private fun finish(result: String) {
         val current = metric ?: return
+        if (current == Metric.STEPS) {
+            val rows = steps.byTime().entries.joinToString("\n") { (slot, total) ->
+                "${archiveClock(slot * 15)} · ${total.steps} passos"
+            }
+            if (!result.startsWith("Sem registros")) archive.save(snapshots.address, current.key, 0, "$result\n\n$rows")
+        }
         snapshots.save(current.key, result)
         metric = null
         if (!writeInFlight) nextMetric()
