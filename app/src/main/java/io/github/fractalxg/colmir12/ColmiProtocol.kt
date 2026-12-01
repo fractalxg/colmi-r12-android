@@ -79,7 +79,8 @@ internal class SampleHistory(private val firstOffset: Int, private val maxSlots:
         val index = packet.unsigned(1)
         if (index == 0xFF) return emptyList()
         if (index == 0) {
-            expected = packet.unsigned(2).coerceAtMost(64)
+            // The stress and HRV logs have four data packets after their header.
+            expected = if (maxSlots == 48) 5 else packet.unsigned(2).coerceAtMost(64)
             return if (expected <= 1) emptyList() else null
         }
         if (index !in 1 until expected) return null
