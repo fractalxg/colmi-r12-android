@@ -115,8 +115,11 @@ class MainActivity : ComponentActivity() {
             val ready = selected != null && link == null && scanner == null && !autoSync
             val archiveRevision by RingArchive.revision.collectAsState()
             val ringAddress = selected?.address
-            val latestSleep = remember(ringAddress, archiveRevision) {
-                ringAddress?.let { archive.latestSleep(it) }
+            val archived = remember(ringAddress, archiveRevision) {
+                ringAddress?.let { address ->
+                    listOf(Reading.SLEEP, Reading.STEPS, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
+                        Reading.HRV, Reading.STRESS).associateWith { archive.latest(address, it.name) }
+                }.orEmpty()
             }
             val groups = listOf(
                 "Medições ao vivo" to listOf(Reading.HEART, Reading.OXYGEN),
@@ -134,7 +137,8 @@ class MainActivity : ComponentActivity() {
                             Reading.STEPS, Reading.SLEEP, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
                             Reading.HRV, Reading.STRESS -> PanelAction("Histórico salvo", selected != null) { showArchive(metric) }
                             else -> null
-                        }, if (metric == Reading.SLEEP) latestSleep else null)
+                        }, archived[metric]?.sleep?.firstOrNull(),
+                        archived[metric]?.chart ?: readingChart(metric.name, values[metric].orEmpty()))
                 })
             }
             RingPanel(
@@ -311,8 +315,15 @@ class MainActivity : ComponentActivity() {
 
     private fun showWorkouts() {
         val entries = snapshots.workouts()
-        val details = (0 until entries.length()).joinToString("\n\n") { workoutText(entries.getJSONObject(it)) }
-        historyDialog("Sessões salvas", details.ifEmpty { "Inicie um treino neste app para registrar a sessão." })
+        val session = (0 until entries.length()).map { workoutText(entries.getJSONObject(it)) }
+        if (session.isEmpty()) {
+            historyDialog("Sessões salvas", "Inicie um treino neste app para registrar a sessão.")
+        } else {
+            dialog = PanelDialog.Choice("Sessões salvas", session.map { it.lineSequence().take(2).joinToString(" · ") }) { index ->
+                val body = session[index]
+                dialog = PanelDialog.History("Treino", body, emptyMap(), 1, chart = readingChart("WORKOUT", body))
+            }
+        }
     }
 
     private fun restoreRing() {
@@ -480,7 +491,8 @@ class MainActivity : ComponentActivity() {
         val detailed = if (reading == Reading.SLEEP) sleepDetails.joinToString("\n\n").ifEmpty { summary } else summary
         finishReading("Histórico atualizado.", summary)
         if (detailsRequested && visible) {
-            dialog = PanelDialog.History(reading.title, detailed, emptyMap(), 1, sleepCharts.toList())
+            dialog = PanelDialog.History(reading.title, detailed, emptyMap(), 1, sleepCharts.toList(),
+                if (reading == Reading.OXYGEN_HISTORY) readingChart(reading.name, detailed.substringBefore("\n\n")) else null)
         }
     }
 

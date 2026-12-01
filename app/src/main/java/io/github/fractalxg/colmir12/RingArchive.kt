@@ -55,12 +55,12 @@ internal class RingArchive(context: Context) :
         changes.update { it + 1 }
     }
 
-    fun latestSleep(ring: String): SleepChartData? {
+    fun latest(ring: String, metric: String): PanelDialog.History? {
         val date = readableDatabase.query("history", arrayOf("day"), "ring=? AND metric=?",
-            arrayOf(ring, "SLEEP"), null, null, "day DESC", "1").use { cursor ->
+            arrayOf(ring, metric), null, null, "day DESC", "1").use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else return null
         }
-        return read(ring, "SLEEP", date, "Sono")?.sleep?.firstOrNull()
+        return read(ring, metric, date, date)
     }
 
     fun dates(ring: String, metric: String): List<String> {
@@ -82,6 +82,8 @@ internal class RingArchive(context: Context) :
                 val pair = segments.getJSONArray(index)
                 pair.getInt(0) to pair.getInt(1)
             }))
-        return PanelDialog.History(title, record.getString("body"), emptyMap(), 1, sleep)
+        val body = record.getString("body")
+        val label = LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        return PanelDialog.History(title, body, emptyMap(), 1, sleep, readingChart(metric, body, label))
     }
 }

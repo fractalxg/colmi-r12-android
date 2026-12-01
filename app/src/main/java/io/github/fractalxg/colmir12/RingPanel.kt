@@ -35,12 +35,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 internal data class PanelAction(val title: String, val enabled: Boolean, val run: () -> Unit)
-internal data class PanelMetric(val title: String, val value: String, val action: PanelAction, val secondary: PanelAction?, val sleep: SleepChartData? = null)
+internal data class PanelMetric(val title: String, val value: String, val action: PanelAction, val secondary: PanelAction?, val sleep: SleepChartData? = null, val chart: ReadingChartData? = null)
 internal data class PanelSection(val title: String, val metrics: List<PanelMetric>)
 
 internal sealed interface PanelDialog {
     data class Choice(val title: String, val options: List<String>, val choose: (Int) -> Unit) : PanelDialog
-    data class History(val title: String, val body: String, val points: Map<Int, Int>, val lastSlot: Int, val sleep: List<SleepChartData> = emptyList()) : PanelDialog
+    data class History(val title: String, val body: String, val points: Map<Int, Int>, val lastSlot: Int, val sleep: List<SleepChartData> = emptyList(), val chart: ReadingChartData? = null) : PanelDialog
 }
 
 @Composable
@@ -174,7 +174,8 @@ internal fun RingPanel(
                 text = {
                     Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (dialog.points.isNotEmpty()) HistoryChart(dialog.points, dialog.lastSlot)
+                        if (dialog.chart != null) ReadingChart(dialog.chart)
+                        else if (dialog.points.isNotEmpty()) HistoryChart(dialog.points, dialog.lastSlot)
                         dialog.sleep.forEach { SleepStageChart(it) }
                         Text(dialog.body)
                     }
@@ -225,6 +226,7 @@ private fun MetricCard(metric: PanelMetric, featured: Boolean, palette: RingPale
             summary.substringAfter('\n', "").takeIf { it.isNotEmpty() }?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
             }
+            metric.chart?.let { ReadingChart(it) }
             if (!isSleep) {
                 ActionButton(metric.action, Modifier.wrapContentWidth(), primary = featured)
                 metric.secondary?.let { ActionButton(it, Modifier.wrapContentWidth()) }
