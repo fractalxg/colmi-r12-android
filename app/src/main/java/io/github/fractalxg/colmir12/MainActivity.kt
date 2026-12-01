@@ -2,30 +2,27 @@ package io.github.fractalxg.colmir12
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.bluetooth.*
 import android.bluetooth.le.*
 import android.content.pm.PackageManager
 import android.os.*
-import android.widget.*
 import java.util.UUID
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import android.graphics.Color
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.app.AlertDialog
 import org.json.JSONArray
 import org.json.JSONObject
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.content.res.ColorStateList
-import android.os.SystemClock
-import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 
 @SuppressLint("MissingPermission")
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val bluetooth by lazy { getSystemService(BluetoothManager::class.java) }
     private val adapter by lazy { bluetooth.adapter }
@@ -33,8 +30,8 @@ class MainActivity : Activity() {
     private val writeId = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
     private val notifyId = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
     private val cccdId = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
-    private var scanner: BluetoothLeScanner? = null
-    private var link: BluetoothGatt? = null
+    private var scanner by mutableStateOf<BluetoothLeScanner?>(null)
+    private var link by mutableStateOf<BluetoothGatt?>(null)
     private val bigService = UUID.fromString("de5bf728-d711-4e47-af26-65e3012a5dc7")
     private val bigWrite = UUID.fromString("de5bf72a-d711-4e47-af26-65e3012a5dc7")
     private val bigNotify = UUID.fromString("de5bf729-d711-4e47-af26-65e3012a5dc7")
@@ -71,14 +68,15 @@ class MainActivity : Activity() {
     private val pulseHistory = SampleHistory(6, 288)
     private val wellnessHistory = SampleHistory(3, 48)
     private var frames = BigDataFrames(0)
-    private val values = mutableMapOf<Reading, TextView>()
-    private val actions = mutableListOf<Button>()
-    private var selected: BluetoothDevice? = null
-    private lateinit var sync: Button
-    private lateinit var backgroundSync: Button
+    private val values = mutableStateMapOf<Reading, String>()
+    private var selected by mutableStateOf<BluetoothDevice?>(null)
+    private var backgroundEnabled by mutableStateOf(false)
+    private var dialog by mutableStateOf<PanelDialog?>(null)
+    private var availableRelease by mutableStateOf<String?>(null)
+    private val ringOptions = mutableStateListOf<PanelAction>()
     private val snapshots by lazy { RingSnapshots(this) }
     private val pending = ArrayDeque<Reading>()
-    private var autoSync = false
+    private var autoSync by mutableStateOf(false)
     private var syncSuccess = 0
     private var syncFailures = 0
     private var visible = false
@@ -94,146 +92,82 @@ class MainActivity : Activity() {
     }
     private var lastMotion: String? = null
     private var historyResponse = StringBuilder()
-    private val pageBackground = 0xFF0D1719.toInt()
-    private val surface = 0xFF172628.toInt()
-    private val textForeground = 0xFFF0FAF7.toInt()
-    private val muted = 0xFFA6BFBB.toInt()
-    private val accent = 0xFF91F1CE.toInt()
     private var lastBpm: Int? = null
     private var heartStarted = false
     private var heartStopping = false
-    private lateinit var stopHeartButton: Button
+    private var canStopMeasurement by mutableStateOf(false)
+    private var showStopMeasurement by mutableStateOf(false)
+    private var stopLabel by mutableStateOf("Encerrar medição")
     private val devices = mutableSetOf<String>()
-    private lateinit var search: Button
-    private lateinit var status: TextView
-    private lateinit var list: LinearLayout
+    private var status by mutableStateOf("Aproxime o anel para começar.")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = pageBackground
-        window.navigationBarColor = pageBackground
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(20), dp(22), dp(24))
-        }
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(pageBackground)
-            clipToPadding = false
-            addView(root)
-        }
-        scroll.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            }
-            insets
-        }
-
-        root.addView(label("COLMI R12", 34, textForeground, true))
-        status = label("Aproxime o anel para começar.", 16, muted).apply {
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        root.addView(status)
-        search = button("Buscar anéis", true) { startScan() }
-        root.addView(search)
-        sync = button("Sincronizar agora") {
-            if (autoSync) cancelSync() else startSync()
-        }
-        root.addView(sync)
-        backgroundSync = button("Ativar sincronização em segundo plano") { toggleBackgroundSync() }
-        root.addView(backgroundSync)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(list)
-        stopHeartButton = button("Encerrar medição") { stopHeart() }.apply { visibility = View.GONE }
-        root.addView(stopHeartButton)
-
-        val groups = listOf(
-            "Medições ao vivo" to listOf(Reading.HEART, Reading.OXYGEN),
-            "Atividade e descanso" to listOf(Reading.STEPS, Reading.SLEEP),
-            "Histórico do anel" to listOf(Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY, Reading.HRV, Reading.STRESS),
-            "Treinos" to listOf(Reading.WORKOUT),
-            "Coleta automática" to listOf(Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING),
-            "Dispositivo" to listOf(Reading.BATTERY, Reading.MOTION)
-        )
-        for ((title, metrics) in groups) {
-            root.addView(label(title, 20, accent, true).apply { setPadding(0, dp(22), 0, dp(10)) })
-            metrics.forEach { root.addView(metricCard(it)) }
-        }
-        setContentView(scroll)
+        enableEdgeToEdge()
         restoreRing()
         showSavedReadings()
-        updateActions()
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
-
-    private fun label(value: String, size: Int, color: Int, bold: Boolean = false) =
-        TextView(this).apply {
-            text = value
-            textSize = size.toFloat()
-            setTextColor(color)
-            if (bold) setTypeface(typeface, Typeface.BOLD)
-        }
-
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-
-    private fun button(title: String, primary: Boolean = false, action: () -> Unit) = Button(this).apply {
-        text = title
-        isAllCaps = false
-        textSize = 15f
-        minHeight = dp(48)
-        background = rounded(if (primary) accent else 0xFF29443F.toInt(), 14)
-        val color = if (primary) Color.rgb(13, 33, 28) else textForeground
-        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(0xFF8FA9A3.toInt(), color)))
-        setPadding(dp(14), dp(8), dp(14), dp(8))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
-        setOnClickListener { action() }
-    }
-
-    private fun metricCard(metric: Reading) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = rounded(surface, 18)
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
-        addView(label(metric.title, 15, muted, true))
-        val value = label("Sem leitura", 20, textForeground, true).apply { setPadding(0, dp(5), 0, 0) }
-        values[metric] = value
-        addView(value)
-        val action = button(metric.label) {
-            selected?.let { ring ->
-                if (link == null) when (metric) {
-                    Reading.WORKOUT -> chooseWorkout(ring)
-                    Reading.STEPS, Reading.HEART_HISTORY, Reading.STRESS, Reading.HRV -> chooseHistoryDay(ring, metric)
-                    Reading.SLEEP, Reading.OXYGEN_HISTORY -> connect(ring, metric, details = true)
-                    else -> connect(ring, metric)
-                }
+        backgroundEnabled = snapshots.backgroundEnabled
+        setContent {
+            val ready = selected != null && link == null && scanner == null && !autoSync
+            val groups = listOf(
+                "Medições ao vivo" to listOf(Reading.HEART, Reading.OXYGEN),
+                "Atividade e descanso" to listOf(Reading.STEPS, Reading.SLEEP),
+                "Histórico do anel" to listOf(Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY, Reading.HRV, Reading.STRESS),
+                "Treinos" to listOf(Reading.WORKOUT),
+                "Coleta automática" to listOf(Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING),
+                "Dispositivo" to listOf(Reading.BATTERY, Reading.MOTION)
+            ).map { (title, metrics) ->
+                PanelSection(title, metrics.map { metric ->
+                    PanelMetric(metric.title, values[metric] ?: "Sem leitura",
+                        PanelAction(metric.label, ready) { runMetric(metric) },
+                        if (metric == Reading.WORKOUT) PanelAction("Ver sessões salvas", true) { showWorkouts() } else null)
+                })
             }
+            RingPanel(
+                status, groups, ringOptions.toList(),
+                PanelAction("Buscar anéis", link == null && scanner == null && !autoSync) { startScan() },
+                PanelAction(if (autoSync) "Parar sincronização" else "Sincronizar agora", ready || autoSync) {
+                    if (autoSync) cancelSync() else startSync()
+                },
+                PanelAction(if (backgroundEnabled) "Desativar sincronização em segundo plano" else "Sincronizar em segundo plano",
+                    selected != null || backgroundEnabled) { toggleBackgroundSync() },
+                if (showStopMeasurement) PanelAction(stopLabel, canStopMeasurement) { stopHeart() } else null,
+                availableRelease?.let { tag -> PanelAction("Ver atualização $tag", true) {
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/fractalxg/colmi-r12-android/releases/tag/$tag")))
+                } },
+                dialog, onDismiss = { dialog = null }
+            )
         }
-        action.contentDescription = "${metric.title}. ${metric.label}"
-        actions.add(action)
-        addView(action)
-        if (metric == Reading.WORKOUT) addView(button("Ver sessões salvas") { showWorkouts() })
+        checkRelease()
     }
 
-    private fun updateActions() {
-        val ready = selected != null && link == null && scanner == null && !autoSync
-        actions.forEach { it.isEnabled = ready }
-        sync.isEnabled = ready || autoSync
-        sync.text = if (autoSync) "Parar sincronização" else "Sincronizar agora"
-        search.isEnabled = link == null && scanner == null && !autoSync
-        backgroundSync.isEnabled = selected != null || snapshots.backgroundEnabled
-        backgroundSync.text = if (snapshots.backgroundEnabled) "Desativar sincronização em segundo plano"
-            else "Sincronizar em segundo plano"
+    private fun checkRelease() {
+        val installed = packageManager.getPackageInfo(packageName, 0).versionName ?: return
+        Thread({
+            val release = latestRingRelease(installed)
+            if (release != null) handler.post {
+                if (!isDestroyed) availableRelease = release
+            }
+        }, "colmi-release-check").start()
+    }
+
+    private fun runMetric(metric: Reading) {
+        val ring = selected ?: return
+        if (link != null) return
+        when (metric) {
+            Reading.WORKOUT -> chooseWorkout(ring)
+            Reading.STEPS, Reading.HEART_HISTORY, Reading.STRESS, Reading.HRV -> chooseHistoryDay(ring, metric)
+            Reading.SLEEP, Reading.OXYGEN_HISTORY -> connect(ring, metric, details = true)
+            else -> connect(ring, metric)
+        }
     }
 
     private fun toggleBackgroundSync() {
         if (snapshots.backgroundEnabled) {
             snapshots.backgroundEnabled = false
+            backgroundEnabled = false
             stopService(android.content.Intent(this, RingSyncService::class.java))
-            updateActions()
         } else if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
@@ -243,21 +177,21 @@ class MainActivity : Activity() {
     private fun enableBackgroundSync() {
         if (selected == null) return
         if (requiredPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
-            status.text = "Autorize o Bluetooth em Buscar anéis."
+            status = "Autorize o Bluetooth em Buscar anéis."
             return
         }
         snapshots.backgroundEnabled = true
+        backgroundEnabled = true
         startForegroundService(android.content.Intent(this, RingSyncService::class.java))
-        updateActions()
     }
 
     private fun chooseHistoryDay(ring: BluetoothDevice, metric: Reading) {
         val formatter = DateTimeFormatter.ofPattern("dd/MM")
         val dates = (0L..6L).map { LocalDate.now().minusDays(it).format(formatter) }.toTypedArray()
         dates[0] = "Hoje · ${dates[0]}"
-        AlertDialog.Builder(this).setTitle("Dia da consulta")
-            .setItems(dates) { _, position -> connect(ring, metric, position, details = true) }
-            .setNegativeButton("Cancelar", null).show()
+        dialog = PanelDialog.Choice("Dia da consulta", dates.toList()) { position ->
+            connect(ring, metric, position, details = true)
+        }
     }
 
     private fun historyDate(): String =
@@ -267,46 +201,7 @@ class MainActivity : Activity() {
         String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 
     private fun historyDialog(title: String, body: String, points: Map<Int, Int> = emptyMap(), lastSlot: Int = 1) {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(16))
-            setBackgroundColor(pageBackground)
-        }
-        if (points.isNotEmpty()) {
-            panel.addView(object : View(this) {
-                private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-                override fun onDraw(canvas: Canvas) {
-                    super.onDraw(canvas)
-                    val min = minOf(0, points.values.min())
-                    val range = (points.values.max() - min).coerceAtLeast(1)
-                    val width = (width - dp(12)).coerceAtLeast(1).toFloat()
-                    val height = (height - dp(12)).coerceAtLeast(1).toFloat()
-                    paint.color = muted
-                    paint.strokeWidth = dp(1).toFloat()
-                    canvas.drawLine(dp(6).toFloat(), height, width + dp(6), height, paint)
-                    paint.color = accent
-                    paint.strokeWidth = dp(2).toFloat()
-                    var previous: Triple<Int, Float, Float>? = null
-                    for ((slot, value) in points.toSortedMap()) {
-                        val x = dp(6) + slot.toFloat() / lastSlot.coerceAtLeast(1) * width
-                        val y = height - (value - min).toFloat() / range * (height - dp(6))
-                        previous?.let { (index, px, py) ->
-                            if (slot == index + 1) canvas.drawLine(px, py, x, y, paint)
-                        }
-                        canvas.drawCircle(x, y, dp(2).toFloat(), paint)
-                        previous = Triple(slot, x, y)
-                    }
-                }
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(-1, dp(104))
-                contentDescription = "Gráfico das leituras ao longo do dia"
-            })
-            panel.addView(label("00:00                                  23:59", 12, muted))
-        }
-        panel.addView(label(body, 15, textForeground))
-        AlertDialog.Builder(this).setTitle(title)
-            .setView(ScrollView(this).apply { addView(panel) })
-            .setPositiveButton("Fechar", null).show()
+        dialog = PanelDialog.History(title, body, points, lastSlot)
     }
 
     private fun settingsPacket(): ByteArray {
@@ -341,20 +236,18 @@ class MainActivity : Activity() {
                 else -> "Ativar"
             }
         }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("${metric.title} · $text")
-            .setItems(titles) { _, index ->
-                if (link == null) connect(ring, metric, setting = options[index])
-            }
-            .setNegativeButton("Cancelar", null).show()
+        dialog = PanelDialog.Choice("${metric.title} · $text", titles.toList()) { index ->
+            if (link == null) connect(ring, metric, setting = options[index])
+        }
     }
 
     private fun chooseWorkout(ring: BluetoothDevice) {
         val modes = arrayOf("Caminhada", "Corrida", "Ciclismo", "Outro")
-        AlertDialog.Builder(this).setTitle("Modalidade do treino").setItems(modes) { _, index ->
+        dialog = PanelDialog.Choice("Modalidade do treino", modes.toList()) { index ->
             workoutMode = modes[index]
             workoutStart = 0L
             connect(ring, Reading.WORKOUT)
-        }.setNegativeButton("Cancelar", null).show()
+        }
     }
 
     private fun renewWorkout() {
@@ -397,13 +290,13 @@ class MainActivity : Activity() {
         val address = snapshots.address ?: return
         if (!BluetoothAdapter.checkBluetoothAddress(address)) return
         selected = adapter?.getRemoteDevice(address)
-        if (selected != null) status.text = "${snapshots.ringName} selecionado."
+        if (selected != null) status = "${snapshots.ringName} selecionado."
     }
 
     private fun showSavedReadings() {
-        for ((metric, view) in values) {
+        for (metric in Reading.entries) {
             val saved = snapshots.read(metric.name)
-            view.text = if (saved == null) "Sem leitura"
+            values[metric] = if (saved == null) "Sem leitura"
             else if (metric == Reading.STEPS && !saved.isToday()) "${saved.text}\nConsulta de ${saved.dateLabel()}"
             else saved.text
         }
@@ -412,11 +305,11 @@ class MainActivity : Activity() {
     private fun startSync() {
         if (!visible || selected == null || link != null || scanner != null || autoSync) return
         if (requiredPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
-            status.text = "Autorize o Bluetooth em Buscar anéis para sincronizar."
+            status = "Autorize o Bluetooth em Buscar anéis para sincronizar."
             return
         }
         if (adapter?.isEnabled != true) {
-            status.text = "Ative o Bluetooth para sincronizar."
+            status = "Ative o Bluetooth para sincronizar."
             return
         }
         lastSyncAttempt = SystemClock.elapsedRealtime()
@@ -434,8 +327,7 @@ class MainActivity : Activity() {
         val metric = pending.removeFirstOrNull()
         if (metric == null) {
             autoSync = false
-            status.text = if (syncFailures == 0) "Sincronização concluída." else "$syncSuccess consultas recebidas · $syncFailures sem resposta."
-            updateActions()
+            status = if (syncFailures == 0) "Sincronização concluída." else "$syncSuccess consultas recebidas · $syncFailures sem resposta."
         } else connect(ring, metric)
     }
 
@@ -459,24 +351,21 @@ class MainActivity : Activity() {
         }
         val activeScanner = adapter?.bluetoothLeScanner
         if (activeScanner == null) {
-            status.text = "Ative o Bluetooth e tente novamente."
+            status = "Ative o Bluetooth e tente novamente."
             return
         }
         devices.clear()
-        list.removeAllViews()
-        status.text = "Buscando anéis próximos…"
+        ringOptions.clear()
+        status = "Buscando anéis próximos…"
         addKnownRings()
-        search.isEnabled = false
-        scanner = activeScanner
-        updateActions()
+                scanner = activeScanner
         activeScanner.startScan(scanCallback)
         handler.postDelayed(scanTimeout, 8000)
     }
 
     private val scanTimeout = Runnable {
         stopScan()
-        status.text = if (devices.isEmpty()) "Nenhum anel encontrado." else "Selecione seu anel."
-        updateActions()
+        status = if (devices.isEmpty()) "Nenhum anel encontrado." else "Selecione seu anel."
     }
 
     private fun stopScan() {
@@ -496,8 +385,7 @@ class MainActivity : Activity() {
 
         override fun onScanFailed(errorCode: Int) {
             stopScan()
-            updateActions()
-            status.text = "Falha ao buscar anéis ($errorCode). Tente novamente."
+            status = "Falha ao buscar anéis ($errorCode). Tente novamente."
         }
     }
 
@@ -507,20 +395,19 @@ class MainActivity : Activity() {
         val connected = bluetooth.getConnectedDevices(BluetoothProfile.GATT)
         connected.forEach { addRingOption(it, it.name, false, "Conectado") }
         radio.bondedDevices.forEach { addRingOption(it, it.name, false, "Pareado") }
-        if (scanner == null && devices.isNotEmpty()) status.text = "Selecione um anel conhecido."
+        if (scanner == null && devices.isNotEmpty()) status = "Selecione um anel conhecido."
     }
 
     private fun addRingOption(device: BluetoothDevice, name: String?, hasService: Boolean, state: String?) {
         val matches = Regex("r12|colmi|smart[ _-]*ring", RegexOption.IGNORE_CASE).containsMatchIn(name.orEmpty())
         if ((!matches && !hasService) || !devices.add(device.address)) return
         val suffix = state?.let { " · $it" }.orEmpty()
-        list.addView(button("Usar ${name ?: "anel COLMI"}$suffix") {
+        ringOptions.add(PanelAction("Usar ${name ?: "anel COLMI"}$suffix", true) {
             stopScan()
             snapshots.select(device.address, name ?: "COLMI R12")
             selected = device
             showSavedReadings()
-            list.removeAllViews()
-            updateActions()
+            ringOptions.clear()
             startSync()
         })
     }
@@ -544,12 +431,10 @@ class MainActivity : Activity() {
         heartStarted = false
         heartStopping = false
         stopScan()
-        search.isEnabled = false
-        status.text = if (autoSync) "Sincronizando ${request.title.lowercase()}…" else "Conectando ao anel…"
+        status = if (autoSync) "Sincronizando ${request.title.lowercase()}…" else "Conectando ao anel…"
         link = device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (link == null) finishReading("Não foi possível conectar ao anel.")
         else {
-            updateActions()
             handler.postDelayed(readTimeout, 18000)
         }
     }
@@ -579,7 +464,7 @@ class MainActivity : Activity() {
         val current = link ?: return
         if (!heartStarted || heartStopping) return
         heartStopping = true
-        stopHeartButton.isEnabled = false
+        canStopMeasurement = false
         handler.removeCallbacks(readTimeout)
         handler.removeCallbacks(workoutKeepAlive)
         val packet = when (reading) {
@@ -596,14 +481,14 @@ class MainActivity : Activity() {
         handler.removeCallbacks(stopTimeout)
         handler.removeCallbacks(completeHistory)
         handler.removeCallbacks(workoutKeepAlive)
-        stopHeartButton.visibility = View.GONE
+        showStopMeasurement = false
         val current = link
         link = null
         current?.close()
-        status.text = message
+        status = message
         val displayResult = result ?: if (reading == Reading.WORKOUT) saveWorkout() else null
         if (displayResult != null && dayOffset == 0) {
-            values[reading]?.text = displayResult
+            values[reading] = displayResult
             if (reading != Reading.MOTION) snapshots.save(reading.name, displayResult)
         }
         if (autoSync) {
@@ -613,7 +498,6 @@ class MainActivity : Activity() {
             autoSync = false
             pending.clear()
         }
-        updateActions()
         if (autoSync) handler.postDelayed(runNext, 350)
     }
 
@@ -682,21 +566,21 @@ class MainActivity : Activity() {
                     if ((reading == Reading.HEART || reading == Reading.WORKOUT) && !writePacket(gatt, colmiPacket(0x1E, 3))) {
                         stopHeart()
                     } else {
-                        this@MainActivity.status.text = if (reading == Reading.MOTION) "Mova a mão para atualizar os eixos."
+                        this@MainActivity.status = if (reading == Reading.MOTION) "Mova a mão para atualizar os eixos."
                             else "Mantenha o anel firme no dedo durante a medição."
-                        stopHeartButton.isEnabled = true
-                        stopHeartButton.visibility = View.VISIBLE
+                        canStopMeasurement = true
+                        showStopMeasurement = true
                         handler.removeCallbacks(readTimeout)
                         if (reading == Reading.WORKOUT) {
                             workoutStart = SystemClock.elapsedRealtime()
                             workoutCount = 0
                             workoutSum = 0
                             workoutPeak = 0
-                            stopHeartButton.text = "Encerrar treino"
-                            this@MainActivity.status.text = "$workoutMode em andamento · mantenha o app aberto."
+                            stopLabel = "Encerrar treino"
+                            this@MainActivity.status = "$workoutMode em andamento · mantenha o app aberto."
                             handler.postDelayed(workoutKeepAlive, 60_000)
                         } else {
-                            stopHeartButton.text = "Encerrar medição"
+                            stopLabel = "Encerrar medição"
                             handler.postDelayed(readTimeout, if (reading == Reading.MOTION) 20000 else 45000)
                         }
                     }
@@ -745,7 +629,7 @@ class MainActivity : Activity() {
             if (reading == Reading.MOTION && (characteristic == notifyId || characteristic == bigNotify)) {
                 if (!heartStopping) decodeMotion(bytes)?.let { (x, y, z) ->
                     lastMotion = "X $x  Y $y  Z $z"
-                    values[reading]?.text = lastMotion
+                    values[reading] = lastMotion.orEmpty()
                 }
             } else if (reading.big && characteristic == bigNotify) {
                 frames.add(bytes).forEach { appendHistory(it) }
@@ -787,18 +671,18 @@ class MainActivity : Activity() {
                 workoutSum += it
                 workoutCount++
                 workoutPeak = maxOf(workoutPeak, it)
-                values[reading]?.text = "$workoutMode · $it bpm"
+                values[reading] = "$workoutMode · $it bpm"
             }
             Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING -> showSetting(bytes)
             Reading.HEART -> colmiHeartBpm(bytes)?.let {
                 lastBpm = it
-                values[reading]?.text = "$it bpm"
+                values[reading] = "$it bpm"
             }
             Reading.OXYGEN -> if (bytes.unsigned(1) == 3 && bytes.unsigned(2) == 0) {
                 val oxygen = bytes.unsigned(3)
                 if (oxygen in 50..100) {
                     lastBpm = oxygen
-                    values[reading]?.text = "$oxygen%"
+                    values[reading] = "$oxygen%"
                     stopHeart()
                 }
             }
@@ -892,6 +776,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         visible = true
+        backgroundEnabled = snapshots.backgroundEnabled
         RingSyncService.setPanelVisible(true)
         showSavedReadings()
         if (selected == null) addKnownRings()
@@ -908,7 +793,6 @@ class MainActivity : Activity() {
         cancelSync()
         if (scanner != null) {
             stopScan()
-            updateActions()
         }
         stopHeart()
         RingSyncService.setPanelVisible(false)
@@ -919,12 +803,12 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == 2) {
             if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) enableBackgroundSync()
-            else status.text = "Permita notificações para sincronizar com o painel fechado."
+            else status = "Permita notificações para sincronizar com o painel fechado."
             return
         }
         if (requestCode != 1) return
         if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) startScan()
-        else status.text = "Autorize a busca por Bluetooth nos ajustes do Android."
+        else status = "Autorize a busca por Bluetooth nos ajustes do Android."
     }
 
     override fun onDestroy() {

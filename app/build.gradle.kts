@@ -1,10 +1,12 @@
 plugins {
     id("com.android.application") version "8.9.2"
     id("org.jetbrains.kotlin.android") version "2.1.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
 }
 android {
     namespace = "io.github.fractalxg.colmir12"
     compileSdk = 35
+    buildFeatures { compose = true }
     defaultConfig {
         applicationId = "io.github.fractalxg.colmir12"
         minSdk = 26
@@ -18,3 +20,10 @@ android {
     }
 }
 kotlin { jvmToolchain(17) }
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.05.01"))
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+}

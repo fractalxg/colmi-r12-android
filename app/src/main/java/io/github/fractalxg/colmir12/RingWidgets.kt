@@ -1,12 +1,35 @@
 package io.github.fractalxg.colmir12
 
-import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.widget.RemoteViews
+import android.content.SharedPreferences
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.*
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.time.Instant
 import java.time.LocalDate
@@ -21,7 +44,7 @@ internal data class SavedReading(val text: String, val time: Long) {
 }
 
 internal class RingSnapshots(private val context: Context) {
-    private val storage = context.getSharedPreferences("ring_snapshots", Context.MODE_PRIVATE)
+    internal val storage = context.getSharedPreferences("ring_snapshots", Context.MODE_PRIVATE)
     var backgroundEnabled: Boolean
         get() = storage.getBoolean("background_enabled", false)
         set(value) { storage.edit().putBoolean("background_enabled", value).apply() }
@@ -57,56 +80,112 @@ internal class RingSnapshots(private val context: Context) {
     }
 }
 
+
+private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+private val summaryWidget = SummaryRingWidget()
+private val batteryWidget = BatteryRingWidget()
+
 private fun updateRingWidgets(context: Context) {
-    val manager = AppWidgetManager.getInstance(context)
-    val summary = manager.getAppWidgetIds(ComponentName(context, RingSummaryWidget::class.java))
-    val compact = manager.getAppWidgetIds(ComponentName(context, RingBatteryWidget::class.java))
-    if (summary.isNotEmpty()) manager.updateAppWidget(summary, widgetViews(context, false))
-    if (compact.isNotEmpty()) manager.updateAppWidget(compact, widgetViews(context, true))
+    val app = context.applicationContext
+    widgetScope.launch {
+        summaryWidget.updateAll(app)
+        batteryWidget.updateAll(app)
+    }
 }
 
-private fun widgetViews(context: Context, compact: Boolean): RemoteViews {
-    val snapshots = RingSnapshots(context)
-    val layout = if (compact) R.layout.widget_ring_battery else R.layout.widget_ring_summary
-    val views = RemoteViews(context.packageName, layout)
-    val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    views.setOnClickPendingIntent(R.id.widget_root,
-        PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+private data class WidgetSnapshot(
+    val battery: String, val updated: String, val steps: String,
+    val heart: String, val oxygen: String, val sleep: String
+)
 
+private fun widgetData(snapshots: RingSnapshots, compact: Boolean): WidgetSnapshot {
     val battery = snapshots.read("BATTERY")
-    views.setTextViewText(R.id.widget_battery, battery?.text?.substringBefore(" · ") ?: "—")
     val updated = if (compact) battery else snapshots.lastReading
-    views.setTextViewText(R.id.widget_updated, updated?.let {
+    val timestamp = updated?.let {
         if (compact && it.text.endsWith("Carregando")) "Carregando · ${it.timeLabel()}"
         else if (it.isToday()) "Atualizado às ${it.timeLabel()}" else "Atualizado em ${it.dateLabel()}"
-    } ?: "Abra o app para sincronizar")
+    } ?: "Abra o app para sincronizar"
 
-    if (!compact) {
-        val steps = snapshots.read("STEPS")
-        val stepLabel = steps?.takeUnless { it.text.startsWith("Sem registros") }?.let {
-            if (it.isToday()) it.text.lineSequence().first()
-            else "${it.text.lineSequence().first()} · ${it.dateLabel()}"
+    val steps = snapshots.read("STEPS")
+    val stepLabel = steps?.takeUnless { it.text.startsWith("Sem registros") }?.let {
+        val count = it.text.lineSequence().first()
+        if (it.isToday()) count else "$count · ${it.dateLabel()}"
+    }
+    val heart = snapshots.read("HEART")?.takeIf { it.isToday() && it.text.endsWith("bpm (última leitura)") }
+        ?: snapshots.read("SYNC_HEART")
+    val oxygen = snapshots.read("OXYGEN")?.takeIf { it.isToday() && it.text.endsWith("%") }
+        ?: snapshots.read("SYNC_OXYGEN")
+    return WidgetSnapshot(
+        battery?.text?.substringBefore(" · ") ?: "—", timestamp, stepLabel ?: "—",
+        heart?.text?.substringBefore(" (") ?: "—", oxygen?.text ?: "—",
+        snapshots.read("SYNC_SLEEP")?.text ?: "—"
+    )
+}
+
+private class SummaryRingWidget : RingWidget(false)
+private class BatteryRingWidget : RingWidget(true)
+
+private open class RingWidget(private val compact: Boolean) : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val snapshots = RingSnapshots(context)
+        provideContent {
+            val changes = remember {
+                callbackFlow {
+                    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                        trySend(widgetData(snapshots, compact))
+                    }
+                    snapshots.storage.registerOnSharedPreferenceChangeListener(listener)
+                    trySend(widgetData(snapshots, compact))
+                    awaitClose { snapshots.storage.unregisterOnSharedPreferenceChangeListener(listener) }
+                }
+            }
+            val snapshot by changes.collectAsState(widgetData(snapshots, compact))
+            WidgetContent(snapshot, compact)
         }
-        val heart = snapshots.read("HEART")?.takeIf { it.isToday() && it.text.endsWith("bpm (última leitura)") }
-            ?: snapshots.read("SYNC_HEART")
-        val oxygen = snapshots.read("OXYGEN")?.takeIf { it.isToday() && it.text.endsWith("%") }
-            ?: snapshots.read("SYNC_OXYGEN")
-        views.setTextViewText(R.id.widget_steps, stepLabel ?: "—")
-        views.setTextViewText(R.id.widget_heart, heart?.text?.substringBefore(" (") ?: "—")
-        views.setTextViewText(R.id.widget_oxygen, oxygen?.text ?: "—")
-        views.setTextViewText(R.id.widget_sleep, snapshots.read("SYNC_SLEEP")?.text ?: "—")
-    }
-    return views
-}
-
-class RingSummaryWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        manager.updateAppWidget(ids, widgetViews(context, false))
     }
 }
 
-class RingBatteryWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        manager.updateAppWidget(ids, widgetViews(context, true))
+@Composable
+private fun WidgetContent(data: WidgetSnapshot, compact: Boolean) {
+    val accent = ColorProvider(Color(0xFF91F1CE))
+    val foreground = ColorProvider(Color(0xFFF0FAF7))
+    val muted = ColorProvider(Color(0xFFA6BFBB))
+    Column(
+        GlanceModifier.fillMaxSize()
+            .background(Color(0xFF172628)).cornerRadius(20.dp)
+            .clickable(actionStartActivity<MainActivity>()).padding(10.dp)
+    ) {
+        Row(GlanceModifier.fillMaxWidth()) {
+            Text(if (compact) "Bateria R12" else "COLMI R12", GlanceModifier.defaultWeight(),
+                style = TextStyle(color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(data.battery, style = TextStyle(color = accent, fontSize = 13.sp), maxLines = 1)
+        }
+        if (!compact) {
+            Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
+                WidgetMetric("Passos", data.steps, GlanceModifier.defaultWeight(), muted, foreground)
+                WidgetMetric("Batimentos", data.heart, GlanceModifier.defaultWeight(), muted, foreground)
+            }
+            Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
+                WidgetMetric("SpO₂", data.oxygen, GlanceModifier.defaultWeight(), muted, foreground)
+                WidgetMetric("Sono", data.sleep, GlanceModifier.defaultWeight(), muted, foreground)
+            }
+        }
+        Text(data.updated, style = TextStyle(color = muted, fontSize = 10.sp), maxLines = 1)
     }
+}
+
+@Composable
+private fun WidgetMetric(title: String, value: String, modifier: GlanceModifier, muted: ColorProvider, foreground: ColorProvider) {
+    Column(modifier) {
+        Text(title, style = TextStyle(color = muted, fontSize = 10.sp), maxLines = 1)
+        Text(value, style = TextStyle(color = foreground, fontSize = 12.sp), maxLines = 1)
+    }
+}
+
+class RingSummaryWidget : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget get() = summaryWidget
+}
+
+class RingBatteryWidget : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget get() = batteryWidget
 }

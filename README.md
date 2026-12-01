@@ -19,6 +19,10 @@ Adicione **COLMI R12 · Resumo** ou **COLMI R12 · Bateria** pelo menu de widget
 
 Os cartões de atividade, batimentos, estresse e HRV permitem consultar hoje e os seis dias anteriores. Sono mostra a sequência de estágios e SpO₂ detalha os registros por hora. Em **Coleta automática**, as alterações são relidas no anel para confirmar o valor salvo.
 
+O painel e seus diálogos usam Jetpack Compose com Material 3. Os widgets usam Jetpack Glance e exibem os mesmos dados salvos no celular.
+
+Ao iniciar, o app consulta o último release estável no GitHub. Quando há uma versão mais nova, **Ver atualização** abre a página de download. A instalação continua manual com a assinatura atual.
+
 ## Compilação e publicação
 
 Com JDK 17, Android SDK 35 e Gradle 8.11.1, rode `gradle :app:assembleDebug`.
@@ -26,8 +30,8 @@ Com JDK 17, Android SDK 35 e Gradle 8.11.1, rode `gradle :app:assembleDebug`.
 Envie uma tag no formato `vMAJOR.MINOR.PATCH` para compilar e publicar o APK:
 
 ```sh
-git tag v0.6.1
-git push origin v0.6.1
+git tag v0.7.1
+git push origin v0.7.1
 ```
 
 O APK de teste usa a chave de depuração do runner. Se o Android rejeitar uma atualização por diferença de assinatura, desinstale a versão anterior antes de instalar a nova.
