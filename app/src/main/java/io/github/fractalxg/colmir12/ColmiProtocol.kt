@@ -156,3 +156,13 @@ internal fun oxygenDays(payload: ByteArray): List<OxygenDay> {
     }
     return days
 }
+
+internal data class MotionSample(val x: Int, val y: Int, val z: Int)
+
+internal fun decodeMotion(bytes: ByteArray): MotionSample? {
+    // Motion notifications use the literal 0xA1 opcode, including its high bit.
+    if (bytes.size < 8 || bytes.unsigned(0) != 0xA1 || bytes.unsigned(1) != 0x03) return null
+    fun axis(offset: Int): Int =
+        ((bytes.unsigned(offset) shl 8) or bytes.unsigned(offset + 1)).toShort().toInt()
+    return MotionSample(axis(2), axis(4), axis(6))
+}

@@ -392,24 +392,19 @@ class MainActivity : Activity() {
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) = onLink(gatt) {
             val notify = if (reading.big) gatt.getService(bigService)?.getCharacteristic(bigNotify)
                 else gatt.getService(serviceId)?.getCharacteristic(notifyId)
-            val descriptor = notify?.getDescriptor(cccdId)
-            if (status != BluetoothGatt.GATT_SUCCESS || notify == null || descriptor == null ||
-                !gatt.setCharacteristicNotification(notify, true)) {
+            if (status != BluetoothGatt.GATT_SUCCESS || notify == null || !subscribe(gatt, notify)) {
                 finishReading("Canal Bluetooth do COLMI indisponível.")
-            } else {
-                val enabled = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                val started = if (Build.VERSION.SDK_INT >= 33)
-                    gatt.writeDescriptor(descriptor, enabled) == BluetoothStatusCodes.SUCCESS
-                else {
-                    descriptor.value = enabled
-                    gatt.writeDescriptor(descriptor)
-                }
-                if (!started) finishReading("Não foi possível ativar as respostas do anel.")
             }
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) = onLink(gatt) {
-            if (status != BluetoothGatt.GATT_SUCCESS) {
+            val notification = descriptor.characteristic.uuid
+            if (reading == Reading.MOTION && notification == notifyId && status == BluetoothGatt.GATT_SUCCESS) {
+                val alternate = gatt.getService(bigService)?.getCharacteristic(bigNotify)
+                if (alternate != null && subscribe(gatt, alternate)) return@onLink
+            }
+
+            if (status != BluetoothGatt.GATT_SUCCESS && !(reading == Reading.MOTION && notification == bigNotify)) {
                 finishReading("Canal de comandos indisponível.")
             } else {
                 val packet = when (reading) {
@@ -459,6 +454,18 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun subscribe(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic): Boolean {
+        val descriptor = characteristic.getDescriptor(cccdId) ?: return false
+        if (!gatt.setCharacteristicNotification(characteristic, true)) return false
+        val enabled = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+        return if (Build.VERSION.SDK_INT >= 33) {
+            gatt.writeDescriptor(descriptor, enabled) == BluetoothStatusCodes.SUCCESS
+        } else {
+            descriptor.value = enabled
+            gatt.writeDescriptor(descriptor)
+        }
+    }
+
     private fun writePacket(gatt: BluetoothGatt, packet: ByteArray): Boolean {
         val command = (if (reading.big) gatt.getService(bigService)?.getCharacteristic(bigWrite)
             else gatt.getService(serviceId)?.getCharacteristic(writeId)) ?: return false
@@ -476,7 +483,12 @@ class MainActivity : Activity() {
 
     private fun handleNotification(gatt: BluetoothGatt, characteristic: UUID, bytes: ByteArray) {
         onLink(gatt) {
-            if (reading.big && characteristic == bigNotify) {
+            if (reading == Reading.MOTION && (characteristic == notifyId || characteristic == bigNotify)) {
+                if (!heartStopping) decodeMotion(bytes)?.let { (x, y, z) ->
+                    lastMotion = "X $x  Y $y  Z $z"
+                    values[reading]?.text = lastMotion
+                }
+            } else if (reading.big && characteristic == bigNotify) {
                 frames.add(bytes).forEach { appendHistory(it) }
             } else if (!reading.big && characteristic == notifyId) {
                 val command = colmiResponse(bytes) ?: return@onLink
@@ -517,11 +529,7 @@ class MainActivity : Activity() {
                     stopHeart()
                 }
             }
-            Reading.MOTION -> if (bytes.unsigned(1) == 3) {
-                fun axis(offset: Int) = ((bytes.unsigned(offset) shl 8) or bytes.unsigned(offset + 1)).toShort()
-                lastMotion = "X ${axis(2)}  Y ${axis(4)}  Z ${axis(6)}"
-                values[reading]?.text = lastMotion
-            }
+            Reading.MOTION -> Unit
             Reading.HEART_HISTORY, Reading.STRESS, Reading.HRV -> {
                 val parser = if (reading == Reading.HEART_HISTORY) pulseHistory else wellnessHistory
                 parser.add(bytes)?.let { samples -> showSamples(samples) }
