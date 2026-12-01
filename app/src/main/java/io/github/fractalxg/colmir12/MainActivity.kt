@@ -54,7 +54,7 @@ class MainActivity : Activity() {
     private var selected: BluetoothDevice? = null
     private var lastMotion: String? = null
     private var historyResponse = StringBuilder()
-    private val background = 0xFF0D1719.toInt()
+    private val pageBackground = 0xFF0D1719.toInt()
     private val surface = 0xFF172628.toInt()
     private val foreground = 0xFFF0FAF7.toInt()
     private val muted = 0xFFA6BFBB.toInt()
@@ -70,14 +70,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        window.statusBarColor = pageBackground
+        window.navigationBarColor = pageBackground
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(20), dp(22), dp(24))
         }
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(background)
+            setBackgroundColor(pageBackground)
             clipToPadding = false
             addView(root)
         }
