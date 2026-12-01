@@ -1,0 +1,57 @@
+name: Publicar APK Android
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: ['.github/workflows/android.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Selecionar versão
+        id: version
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            tag=v0.1.0
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "APP_VERSION=${tag#v}" >> "$GITHUB_ENV"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.published != 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.published != 'true'
+        with:
+          gradle-version: '8.11.1'
+      - name: Compilar e verificar APK
+        if: steps.version.outputs.published != 'true'
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          gradle --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "colmi-r12-${APP_VERSION}.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "colmi-r12-${APP_VERSION}.apk"
+      - name: Publicar no GitHub Releases
+        if: steps.version.outputs.published != 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" "colmi-r12-${APP_VERSION}.apk" \
+            --target "$GITHUB_SHA" --title "COLMI R12 $TAG" --generate-notes
