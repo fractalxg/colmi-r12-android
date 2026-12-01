@@ -6,14 +6,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
+import androidx.glance.LocalSize
 import androidx.glance.GlanceModifier
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -80,105 +83,151 @@ internal class RingSnapshots(private val context: Context) {
     }
 }
 
-
 private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 private val summaryWidget = SummaryRingWidget()
 private val batteryWidget = BatteryRingWidget()
+private val miniWidget = MiniRingWidget()
 
-private fun updateRingWidgets(context: Context) {
+internal fun updateRingWidgets(context: Context) {
     val app = context.applicationContext
-    widgetScope.launch {
-        summaryWidget.updateAll(app)
-        batteryWidget.updateAll(app)
+    for (widget in listOf(summaryWidget, batteryWidget, miniWidget)) {
+        widgetScope.launch { widget.updateAll(app) }
     }
 }
 
+private enum class WidgetLayout { SUMMARY, BATTERY, MINI }
+
 private data class WidgetSnapshot(
+    val palette: RingPalette, val miniMetric: MiniMetric, val miniValue: String,
     val battery: String, val updated: String, val steps: String,
     val heart: String, val oxygen: String, val sleep: String
 )
 
-private fun widgetData(snapshots: RingSnapshots, compact: Boolean): WidgetSnapshot {
+private fun widgetData(snapshots: RingSnapshots, appearance: RingAppearance, layout: WidgetLayout): WidgetSnapshot {
     val battery = snapshots.read("BATTERY")
-    val updated = if (compact) battery else snapshots.lastReading
+    val batteryValue = battery?.text?.substringBefore(" · ") ?: "—"
+    val updated = if (layout == WidgetLayout.BATTERY) battery else snapshots.lastReading
     val timestamp = updated?.let {
-        if (compact && it.text.endsWith("Carregando")) "Carregando · ${it.timeLabel()}"
-        else if (it.isToday()) "Atualizado às ${it.timeLabel()}" else "Atualizado em ${it.dateLabel()}"
+        val at = if (it.isToday()) it.timeLabel() else it.dateLabel()
+        if (layout == WidgetLayout.BATTERY && it.text.endsWith("Carregando")) "Carregando · " + at
+        else "Atualizado · " + at
     } ?: "Abra o app para sincronizar"
 
-    val steps = snapshots.read("STEPS")
-    val stepLabel = steps?.takeUnless { it.text.startsWith("Sem registros") }?.let {
+    val steps = snapshots.read("STEPS")?.takeUnless { it.text.startsWith("Sem registros") }
+    val stepLabel = steps?.let {
         val count = it.text.lineSequence().first()
-        if (it.isToday()) count else "$count · ${it.dateLabel()}"
+        if (it.isToday()) count else count + " · " + it.dateLabel()
     }
-    val heart = snapshots.read("HEART")?.takeIf { it.isToday() && it.text.endsWith("bpm (última leitura)") }
-        ?: snapshots.read("SYNC_HEART")
+    val heart = listOfNotNull(
+        snapshots.read("HEART")?.takeIf { it.text.endsWith("bpm (última leitura)") },
+        snapshots.read("SYNC_HEART")
+    ).maxByOrNull { it.time }
     val oxygen = snapshots.read("OXYGEN")?.takeIf { it.isToday() && it.text.endsWith("%") }
         ?: snapshots.read("SYNC_OXYGEN")
-    return WidgetSnapshot(
-        battery?.text?.substringBefore(" · ") ?: "—", timestamp, stepLabel ?: "—",
-        heart?.text?.substringBefore(" (") ?: "—", oxygen?.text ?: "—",
-        snapshots.read("SYNC_SLEEP")?.text ?: "—"
-    )
+    val metric = appearance.miniMetric
+    val miniValue = when (metric) {
+        MiniMetric.BATTERY -> batteryValue
+        MiniMetric.HEART -> heart?.takeIf { it.isToday() }?.text?.substringBefore(" bpm") ?: "—"
+        MiniMetric.STEPS -> steps?.takeIf { it.isToday() }?.text?.substringBefore(" passos") ?: "—"
+    }
+    return WidgetSnapshot(appearance.palette, metric, miniValue, batteryValue, timestamp, stepLabel ?: "—",
+        heart?.text?.substringBefore(" (") ?: "—", oxygen?.text ?: "—", snapshots.read("SYNC_SLEEP")?.text ?: "—")
 }
 
-private class SummaryRingWidget : RingWidget(false)
-private class BatteryRingWidget : RingWidget(true)
+private class SummaryRingWidget : RingWidget(WidgetLayout.SUMMARY)
+private class BatteryRingWidget : RingWidget(WidgetLayout.BATTERY)
+private class MiniRingWidget : RingWidget(WidgetLayout.MINI)
 
-private open class RingWidget(private val compact: Boolean) : GlanceAppWidget() {
+private open class RingWidget(private val layout: WidgetLayout) : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshots = RingSnapshots(context)
+        val appearance = RingAppearance(context)
         provideContent {
             val changes = remember {
                 callbackFlow {
                     val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-                        trySend(widgetData(snapshots, compact))
+                        trySend(widgetData(snapshots, appearance, layout))
                     }
                     snapshots.storage.registerOnSharedPreferenceChangeListener(listener)
-                    trySend(widgetData(snapshots, compact))
-                    awaitClose { snapshots.storage.unregisterOnSharedPreferenceChangeListener(listener) }
+                    appearance.storage.registerOnSharedPreferenceChangeListener(listener)
+                    trySend(widgetData(snapshots, appearance, layout))
+                    awaitClose {
+                        snapshots.storage.unregisterOnSharedPreferenceChangeListener(listener)
+                        appearance.storage.unregisterOnSharedPreferenceChangeListener(listener)
+                    }
                 }
             }
-            val snapshot by changes.collectAsState(widgetData(snapshots, compact))
-            WidgetContent(snapshot, compact)
+            val snapshot by changes.collectAsState(widgetData(snapshots, appearance, layout))
+            WidgetContent(snapshot, layout)
         }
     }
 }
 
 @Composable
-private fun WidgetContent(data: WidgetSnapshot, compact: Boolean) {
-    val accent = ColorProvider(Color(0xFF91F1CE))
-    val foreground = ColorProvider(Color(0xFFF0FAF7))
-    val muted = ColorProvider(Color(0xFFA6BFBB))
-    Column(
-        GlanceModifier.fillMaxSize()
-            .background(Color(0xFF172628)).cornerRadius(20.dp)
-            .clickable(actionStartActivity<MainActivity>()).padding(10.dp)
-    ) {
-        Row(GlanceModifier.fillMaxWidth()) {
-            Text(if (compact) "Bateria R12" else "COLMI R12", GlanceModifier.defaultWeight(),
-                style = TextStyle(color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-            Text(data.battery, style = TextStyle(color = accent, fontSize = 13.sp), maxLines = 1)
-        }
-        if (!compact) {
-            Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
-                WidgetMetric("Passos", data.steps, GlanceModifier.defaultWeight(), muted, foreground)
-                WidgetMetric("Batimentos", data.heart, GlanceModifier.defaultWeight(), muted, foreground)
-            }
-            Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
-                WidgetMetric("SpO₂", data.oxygen, GlanceModifier.defaultWeight(), muted, foreground)
-                WidgetMetric("Sono", data.sleep, GlanceModifier.defaultWeight(), muted, foreground)
+private fun WidgetContent(data: WidgetSnapshot, layout: WidgetLayout) {
+    val palette = data.palette
+    val size = LocalSize.current
+    val root = GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(if (layout == WidgetLayout.MINI) 22.dp else 24.dp)
+        .background(if (layout == WidgetLayout.SUMMARY) palette.tint else palette.accent)
+        .clickable(actionStartActivity<MainActivity>())
+    val ink = ColorProvider(palette.ink)
+    val accentInk = ColorProvider(palette.onAccent)
+    when (layout) {
+        WidgetLayout.MINI -> {
+            val label = if (data.miniMetric == MiniMetric.HEART) "bpm" else data.miniMetric.label
+            val font = ((size.width.value - 4f) / (data.miniValue.length.coerceAtLeast(2) * 0.7f))
+                .coerceIn(10f, if (size.height < 52.dp) 18f else 24f)
+            Column(root.padding(2.dp), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(data.miniValue, style = TextStyle(color = accentInk, fontSize = font.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(label, style = TextStyle(color = accentInk, fontSize = 10.sp), maxLines = 1)
             }
         }
-        Text(data.updated, style = TextStyle(color = muted, fontSize = 10.sp), maxLines = 1)
+        WidgetLayout.BATTERY -> {
+            Column(root.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Bateria", GlanceModifier.defaultWeight(), style = TextStyle(color = accentInk, fontSize = 12.sp), maxLines = 1)
+                    Text(data.battery, style = TextStyle(color = accentInk, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                }
+                val level = data.battery.removeSuffix("%").trim().toIntOrNull()
+                if (level != null && level in 0..100 && size.height >= 45.dp) {
+                    LinearProgressIndicator(level / 100f, GlanceModifier.fillMaxWidth().height(4.dp),
+                        color = accentInk, backgroundColor = ColorProvider(palette.tint))
+                }
+                Text(data.updated, style = TextStyle(color = accentInk, fontSize = 10.sp), maxLines = 1)
+            }
+        }
+        WidgetLayout.SUMMARY -> {
+            Column(root.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("COLMI R12", GlanceModifier.defaultWeight(),
+                        style = TextStyle(color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text("Bat. " + data.battery, GlanceModifier.cornerRadius(12.dp).background(palette.accent)
+                        .padding(horizontal = 6.dp), style = TextStyle(color = accentInk, fontSize = 11.sp), maxLines = 1)
+                }
+                Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
+                    WidgetMetric("Passos", data.steps, GlanceModifier.defaultWeight(), palette)
+                    WidgetMetric("Pulso", data.heart, GlanceModifier.defaultWeight(), palette)
+                }
+                Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
+                    WidgetMetric("SpO₂", data.oxygen, GlanceModifier.defaultWeight(), palette)
+                    WidgetMetric("Sono", data.sleep, GlanceModifier.defaultWeight(), palette)
+                }
+                Text(data.updated, style = TextStyle(color = ColorProvider(palette.muted), fontSize = 10.sp), maxLines = 1)
+            }
+        }
     }
 }
 
 @Composable
-private fun WidgetMetric(title: String, value: String, modifier: GlanceModifier, muted: ColorProvider, foreground: ColorProvider) {
-    Column(modifier) {
-        Text(title, style = TextStyle(color = muted, fontSize = 10.sp), maxLines = 1)
-        Text(value, style = TextStyle(color = foreground, fontSize = 12.sp), maxLines = 1)
+private fun WidgetMetric(title: String, value: String, modifier: GlanceModifier, palette: RingPalette) {
+    val tile = if (LocalSize.current.height >= 140.dp) modifier.padding(end = 3.dp)
+        .cornerRadius(12.dp).background(palette.card).padding(horizontal = 7.dp, vertical = 3.dp)
+    else modifier
+    Column(tile) {
+        Text(title, style = TextStyle(color = ColorProvider(palette.muted), fontSize = 10.sp), maxLines = 1)
+        Text(value, style = TextStyle(color = ColorProvider(palette.ink), fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
     }
 }
 
@@ -188,4 +237,8 @@ class RingSummaryWidget : GlanceAppWidgetReceiver() {
 
 class RingBatteryWidget : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget get() = batteryWidget
+}
+
+class RingMiniWidget : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget get() = miniWidget
 }

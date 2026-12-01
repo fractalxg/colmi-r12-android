@@ -13,7 +13,9 @@ O app lembra o anel escolhido e consulta automaticamente a bateria e os registro
 
 Para sincronizar com o app fechado, selecione **Sincronizar em segundo plano** e permita notificações. Enquanto o serviço estiver ativo, ele tenta ler os registros a cada cinco minutos. A notificação tem a ação **Parar**. O Android pode atrasar tentativas em repouso ou encerrar o serviço. Após uma parada forçada ou reinício do celular, abra o app novamente.
 
-Adicione **COLMI R12 · Resumo** ou **COLMI R12 · Bateria** pelo menu de widgets do Android. Os widgets exibem as leituras salvas no celular e abrem o painel ao toque. As medições ao vivo ainda são iniciadas pelos botões correspondentes. Históricos dependem de dados já coletados e das funções habilitadas no firmware do anel.
+Na tela **Meu anel**, a engrenagem abre **Aparência**. Escolha Lavanda, Coral, Oceano, Pistache ou Ameixa escura. A seleção fica salva e é aplicada ao painel e aos widgets já adicionados.
+
+No menu de widgets do Android, procure **COLMI R12 · Mini** (1 × 1), **Bateria** (2 × 1) ou **Resumo** (4 × 2). O Mini vem com a bateria selecionada. Em **Aparência → Leitura do widget 1 × 1**, você pode escolher pulso ou passos do dia. O traço indica que ainda não há leitura para exibir. Os widgets exibem as leituras salvas no celular e abrem o painel ao toque. As medições ao vivo ainda são iniciadas pelos botões correspondentes. Históricos dependem de dados já coletados e das funções habilitadas no firmware do anel.
 
 **Treinos** registra as sessões iniciadas pelo painel, com duração e BPM médio e máximo quando há amostras. Mantenha o app aberto durante a sessão. A consulta de sessões gravadas pelo QRing depende de um formato de dados específico do firmware.
 
@@ -30,8 +32,8 @@ Com JDK 17, Android SDK 35 e Gradle 8.11.1, rode `gradle :app:assembleDebug`.
 Envie uma tag no formato `vMAJOR.MINOR.PATCH` para compilar e publicar o APK:
 
 ```sh
-git tag v0.7.1
-git push origin v0.7.1
+git tag v0.8.1
+git push origin v0.8.1
 ```
 
 O APK de teste usa a chave de depuração do runner. Se o Android rejeitar uma atualização por diferença de assinatura, desinstale a versão anterior antes de instalar a nova.

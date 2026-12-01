@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                 })
             }
             RingPanel(
-                status, groups, ringOptions.toList(),
+                status, values[Reading.BATTERY], selected != null, groups, ringOptions.toList(),
                 PanelAction("Buscar anéis", link == null && scanner == null && !autoSync) { startScan() },
                 PanelAction(if (autoSync) "Parar sincronização" else "Sincronizar agora", ready || autoSync) {
                     if (autoSync) cancelSync() else startSync()

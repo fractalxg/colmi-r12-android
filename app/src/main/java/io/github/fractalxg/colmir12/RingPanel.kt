@@ -1,19 +1,38 @@
 package io.github.fractalxg.colmir12
 
+import android.app.Activity
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
 internal data class PanelAction(val title: String, val enabled: Boolean, val run: () -> Unit)
 internal data class PanelMetric(val title: String, val value: String, val action: PanelAction, val secondary: PanelAction?)
@@ -24,16 +43,11 @@ internal sealed interface PanelDialog {
     data class History(val title: String, val body: String, val points: Map<Int, Int>, val lastSlot: Int) : PanelDialog
 }
 
-private val ringColors = darkColorScheme(
-    primary = Color(0xFF91F1CE), onPrimary = Color(0xFF0D211C),
-    background = Color(0xFF0D1719), onBackground = Color(0xFFF0FAF7),
-    surface = Color(0xFF172628), onSurface = Color(0xFFF0FAF7),
-    surfaceVariant = Color(0xFF243937), onSurfaceVariant = Color(0xFFA6BFBB)
-)
-
 @Composable
 internal fun RingPanel(
     status: String,
+    battery: String?,
+    hasRing: Boolean,
     sections: List<PanelSection>,
     devices: List<PanelAction>,
     discover: PanelAction,
@@ -44,46 +58,98 @@ internal fun RingPanel(
     dialog: PanelDialog?,
     onDismiss: () -> Unit
 ) {
-    MaterialTheme(colorScheme = ringColors) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    val context = LocalContext.current
+    val appearance = remember(context) { RingAppearance(context) }
+    var palette by remember(appearance) { mutableStateOf(appearance.palette) }
+    var mini by remember(appearance) { mutableStateOf(appearance.miniMetric) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var sectionTitle by rememberSaveable { mutableStateOf(sections.firstOrNull()?.title) }
+    val section = sections.find { it.title == sectionTitle } ?: sections.firstOrNull()
+    val view = LocalView.current
+    DisposableEffect(palette, view) {
+        val window = (context as? Activity)?.window
+        if (window != null) {
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.isAppearanceLightStatusBars = palette != RingPalette.AMEIXA
+            bars.isAppearanceLightNavigationBars = palette != RingPalette.AMEIXA
+        }
+        onDispose {}
+    }
+    MaterialTheme(colorScheme = remember(palette) { palette.scheme() }) {
+        Surface(color = palette.page, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("COLMI R12", style = MaterialTheme.typography.headlineLarge)
-                        Text(status, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-                }
-                if (update != null) item { ActionButton(update) }
-                item { ActionButton(discover, primary = true) }
-                for (device in devices) item { ActionButton(device) }
-                item { ActionButton(sync) }
-                item { ActionButton(background) }
-                if (stop != null) item { ActionButton(stop, primary = true) }
-                for (section in sections) {
-                    item(key = "section-${section.title}") {
-                        Text(section.title, style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
-                    }
-                    for (metric in section.metrics) item(key = "metric-${metric.title}") {
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(metric.title, style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(metric.value, style = MaterialTheme.typography.titleMedium)
-                                ActionButton(metric.action)
-                                metric.secondary?.let { ActionButton(it) }
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Meu anel", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                        FilledTonalIconButton(onClick = { settingsOpen = true }, modifier = Modifier.size(48.dp)) {
+                            Icon(painterResource(R.drawable.ic_appearance), contentDescription = "Configurar aparência")
                         }
                     }
                 }
+                item {
+                    Surface(color = palette.accent, contentColor = palette.onAccent,
+                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 64.dp, bottomEnd = 32.dp, bottomStart = 12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("COLMI", style = MaterialTheme.typography.labelLarge, letterSpacing = 2.sp)
+                                    Text("R12", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Black,
+                                        letterSpacing = (-3).sp)
+                                }
+                                RingIllustration(palette, Modifier.size(width = 94.dp, height = 74.dp))
+                            }
+                            if (battery != null && (battery.substringBefore('%').trim().toIntOrNull() ?: -1) in 0..100) {
+                                Surface(color = palette.onAccent, contentColor = palette.accent, shape = CircleShape) {
+                                    Text("Bateria · " + battery, Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            Text(status, style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        }
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionButton(if (hasRing) sync else discover, Modifier.weight(1f), primary = true)
+                        ActionButton(if (hasRing) discover else sync, Modifier.weight(1f))
+                    }
+                }
+                for (device in devices) item { ActionButton(device) }
+                if (stop != null) item { ActionButton(stop, primary = true) }
+                if (update != null) item { ActionButton(update) }
+                item { ActionButton(background) }
+                if (section != null) {
+                    item {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (group in sections) {
+                                FilterChip(selected = group == section, onClick = { sectionTitle = group.title },
+                                    label = { Text(group.title) }, shape = CircleShape)
+                            }
+                        }
+                    }
+                    for ((index, metric) in section.metrics.withIndex()) item(key = "metric-" + metric.title) {
+                        MetricCard(metric, index == 0, palette)
+                    }
+                }
             }
+        }
+        if (settingsOpen && dialog == null) {
+            AppearanceDialog(palette, mini, { choice ->
+                appearance.palette = choice
+                palette = choice
+                updateRingWidgets(context)
+            }, { choice ->
+                appearance.miniMetric = choice
+                mini = choice
+                updateRingWidgets(context)
+            }, { settingsOpen = false })
         }
         when (dialog) {
             null -> Unit
@@ -119,16 +185,87 @@ internal fun RingPanel(
 }
 
 @Composable
-private fun ActionButton(action: PanelAction, primary: Boolean = false) {
-    if (primary) {
-        Button(onClick = action.run, enabled = action.enabled, modifier = Modifier.fillMaxWidth()) {
-            Text(action.title)
-        }
-    } else {
-        FilledTonalButton(onClick = action.run, enabled = action.enabled, modifier = Modifier.fillMaxWidth()) {
-            Text(action.title)
+private fun RingIllustration(palette: RingPalette, modifier: Modifier) {
+    Canvas(modifier) {
+        rotate(-30f) {
+            val left = size.width * .15f
+            val top = size.height * .23f
+            val oval = Size(size.width * .7f, size.height * .42f)
+            val stroke = Stroke(width = size.minDimension * .14f)
+            drawOval(palette.onAccent, Offset(left, top + size.height * .12f), oval, style = stroke)
+            drawOval(palette.primary, Offset(left, top), oval, style = stroke)
+            drawArc(palette.onPrimary, 199f, 64f, false, Offset(left, top), oval,
+                style = Stroke(width = size.minDimension * .035f))
         }
     }
+}
+
+@Composable
+private fun MetricCard(metric: PanelMetric, featured: Boolean, palette: RingPalette) {
+    Surface(color = if (featured) palette.tint else palette.card, contentColor = palette.ink,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomEnd = 26.dp, bottomStart = 10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(metric.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            val headline = metric.value.substringBefore('\n')
+            Text(headline, style = if (headline.length <= 20 && headline != "Sem leitura") MaterialTheme.typography.headlineMedium
+                else MaterialTheme.typography.bodyLarge)
+            metric.value.substringAfter('\n', "").takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+            }
+            ActionButton(metric.action, Modifier.wrapContentWidth(), primary = featured)
+            metric.secondary?.let { ActionButton(it, Modifier.wrapContentWidth()) }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(action: PanelAction, modifier: Modifier = Modifier.fillMaxWidth(), primary: Boolean = false) {
+    if (primary) {
+        Button(onClick = action.run, enabled = action.enabled, modifier = modifier) { Text(action.title) }
+    } else {
+        FilledTonalButton(onClick = action.run, enabled = action.enabled, modifier = modifier) { Text(action.title) }
+    }
+}
+
+@Composable
+private fun AppearanceDialog(
+    palette: RingPalette, mini: MiniMetric, selectPalette: (RingPalette) -> Unit,
+    selectMetric: (MiniMetric) -> Unit, close: () -> Unit
+) {
+    AlertDialog(onDismissRequest = close, title = { Text("Aparência") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Paleta do app e dos widgets", style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (option in RingPalette.entries) {
+                    val selected = option == palette
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) palette.tint else palette.card)
+                        .selectable(selected, role = Role.RadioButton, onClick = { selectPalette(option) })
+                        .heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.clip(CircleShape)) {
+                            for (color in listOf(option.primary, option.accent, option.tint)) {
+                                Spacer(Modifier.size(width = 12.dp, height = 24.dp).background(color))
+                            }
+                        }
+                        Text(option.label, Modifier.weight(1f).padding(horizontal = 10.dp))
+                        RadioButton(selected, onClick = null)
+                    }
+                }
+            }
+            Text("Leitura do widget 1 × 1", style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 6.dp))
+            Column(Modifier.selectableGroup()) {
+                for (option in MiniMetric.entries) {
+                    Row(Modifier.fillMaxWidth().selectable(min == option, role = Role.RadioButton,
+                        onClick = { selectMetric(option) }).heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(min == option, onClick = null)
+                        Text(option.label, Modifier.padding(start = 10.dp))
+                    }
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = close) { Text("Concluir") } })
 }
 
 @Composable
