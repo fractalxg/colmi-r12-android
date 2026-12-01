@@ -7,6 +7,7 @@ android {
     namespace = "io.github.fractalxg.colmir12"
     compileSdk = 35
     buildFeatures { compose = true }
+    packaging { jniLibs { useLegacyPackaging = true } }
     defaultConfig {
         applicationId = "io.github.fractalxg.colmir12"
         minSdk = 26
