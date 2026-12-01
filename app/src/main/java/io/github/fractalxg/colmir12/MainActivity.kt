@@ -20,6 +20,15 @@ class MainActivity : Activity() {
     private val cccdId = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     private var scanner: BluetoothLeScanner? = null
     private var link: BluetoothGatt? = null
+    private enum class Reading(val label: String) {
+        BATTERY("Ler bateria"), STEPS("Consultar passos"), HEART("Medir batimentos")
+    }
+    private var reading = Reading.BATTERY
+    private val steps = StepRecords()
+    private var lastBpm: Int? = null
+    private var heartStarted = false
+    private var heartStopping = false
+    private lateinit var stopHeartButton: Button
     private val devices = mutableSetOf<String>()
     private lateinit var search: Button
     private lateinit var status: TextView
@@ -41,10 +50,16 @@ class MainActivity : Activity() {
             insets
         }
         root.addView(TextView(this).apply { text = "COLMI R12"; textSize = 30f })
-        status = TextView(this).apply { text = "Aproxime o anel para consultar a bateria."; textSize = 18f }
+        status = TextView(this).apply { text = "Aproxime o anel para consultar suas leituras."; textSize = 18f }
         root.addView(status)
         search = Button(this).apply { text = "Buscar anéis"; setOnClickListener { startScan() } }
         root.addView(search)
+        stopHeartButton = Button(this).apply {
+            text = "Encerrar medição"
+            visibility = android.view.View.GONE
+            setOnClickListener { stopHeart() }
+        }
+        root.addView(stopHeartButton)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list)
         setContentView(ScrollView(this).apply { addView(root) })
@@ -93,10 +108,13 @@ class MainActivity : Activity() {
                 .containsMatchIn(name.orEmpty())
             val hasService = result.scanRecord?.serviceUuids?.any { it.uuid == serviceId } == true
             if ((!matches && !hasService) || !devices.add(device.address)) return
-            list.addView(Button(this@MainActivity).apply {
-                text = "Ler bateria · ${name ?: "Anel"}"
-                setOnClickListener { if (link == null) connect(device) }
-            })
+            list.addView(TextView(this@MainActivity).apply { text = name ?: "Anel COLMI" })
+            Reading.entries.forEach { request ->
+                list.addView(Button(this@MainActivity).apply {
+                    text = request.label
+                    setOnClickListener { if (link == null) connect(device, request) }
+                })
+            }
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -106,7 +124,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun connect(device: BluetoothDevice) {
+    private fun connect(device: BluetoothDevice, request: Reading) {
+        reading = request
+        steps.clear()
+        lastBpm = null
+        heartStarted = false
+        heartStopping = false
         stopScan()
         search.isEnabled = false
         status.text = "Conectando ao anel…"
@@ -115,10 +138,31 @@ class MainActivity : Activity() {
         else handler.postDelayed(readTimeout, 15000)
     }
 
-    private val readTimeout = Runnable { finishReading("O anel não respondeu. Desconecte-o do QRing e tente novamente.") }
+    private val readTimeout = Runnable {
+        if (heartStarted) stopHeart()
+        else finishReading("O anel não respondeu. Desconecte-o do QRing e tente novamente.")
+    }
+
+    private val stopTimeout = Runnable { finishReading(heartResult()) }
+
+    private fun heartResult(): String = lastBpm?.let { "Última leitura: $it bpm" }
+        ?: "Nenhuma leitura de frequência cardíaca recebida."
+
+    private fun stopHeart() {
+        val current = link ?: return
+        if (!heartStarted || heartStopping) return
+        heartStopping = true
+        stopHeartButton.isEnabled = false
+        handler.removeCallbacks(readTimeout)
+        if (writePacket(current, colmiPacket(0x6A, 0))) {
+            handler.postDelayed(stopTimeout, 1500)
+        } else finishReading(heartResult())
+    }
 
     private fun finishReading(message: String) {
         handler.removeCallbacks(readTimeout)
+        handler.removeCallbacks(stopTimeout)
+        stopHeartButton.visibility = android.view.View.GONE
         val current = link
         link = null
         current?.close()
@@ -158,24 +202,36 @@ class MainActivity : Activity() {
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) = onLink(gatt) {
-            val command = gatt.getService(serviceId)?.getCharacteristic(writeId)
-            if (command == null || status != BluetoothGatt.GATT_SUCCESS) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
                 finishReading("Canal de comandos indisponível.")
             } else {
-                val packet = ByteArray(16).apply { this[0] = 3; this[15] = 3 }
-                val type = if (command.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0)
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                val started = if (Build.VERSION.SDK_INT >= 33)
-                    gatt.writeCharacteristic(command, packet, type) == BluetoothStatusCodes.SUCCESS
-                else {
-                    command.writeType = type
-                    command.value = packet
-                    gatt.writeCharacteristic(command)
+                val packet = when (reading) {
+                    Reading.BATTERY -> colmiPacket(0x03)
+                    Reading.STEPS -> colmiPacket(0x43, 0, 0x0F, 0, 0x5F, 1)
+                    Reading.HEART -> colmiPacket(0x69, 1, 0)
                 }
-                if (!started) finishReading("Não foi possível solicitar a bateria.")
+                if (!writePacket(gatt, packet)) finishReading("Não foi possível solicitar a leitura.")
             }
         }
+
+        override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) =
+            onLink(gatt) {
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    if (heartStarted) stopHeart()
+                    else finishReading("O anel rejeitou o comando ($status).")
+                } else if (reading == Reading.HEART && !heartStarted) {
+                    heartStarted = true
+                    if (!writePacket(gatt, colmiPacket(0x1E, 3))) {
+                        stopHeart()
+                    } else {
+                        this@MainActivity.status.text = "Mantenha o anel no dedo. Buscando batimentos…"
+                        stopHeartButton.isEnabled = true
+                        stopHeartButton.visibility = android.view.View.VISIBLE
+                        handler.removeCallbacks(readTimeout)
+                        handler.postDelayed(readTimeout, 45000)
+                    }
+                }
+            }
 
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
             if (characteristic.uuid == notifyId) readPacket(gatt, value)
@@ -187,13 +243,49 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun readPacket(gatt: BluetoothGatt, bytes: ByteArray) {
-        if (bytes.size != 16 || bytes[0].toInt() != 3) return
-        val level = bytes[1].toInt() and 255
-        val checksum = (0 until 15).sumOf { bytes[it].toInt() and 255 } and 255
-        if (level <= 100 && checksum == (bytes[15].toInt() and 255)) {
-            onLink(gatt) { finishReading("Bateria do anel: $level%") }
+    private fun writePacket(gatt: BluetoothGatt, packet: ByteArray): Boolean {
+        val command = gatt.getService(serviceId)?.getCharacteristic(writeId) ?: return false
+        val type = if (command.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0)
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        return if (Build.VERSION.SDK_INT >= 33) {
+            gatt.writeCharacteristic(command, packet, type) == BluetoothStatusCodes.SUCCESS
+        } else {
+            command.writeType = type
+            command.value = packet
+            gatt.writeCharacteristic(command)
         }
+    }
+
+    private fun readPacket(gatt: BluetoothGatt, bytes: ByteArray) {
+        val command = colmiResponse(bytes) ?: return
+        onLink(gatt) {
+            when (reading) {
+                Reading.BATTERY -> if (command == 0x03 && bytes.unsigned(1) <= 100) {
+                    finishReading("Bateria do anel: ${bytes.unsigned(1)}%")
+                }
+                Reading.STEPS -> if (command == 0x43) {
+                    if (bytes.unsigned(1) == 0xFF) {
+                        finishReading("Sem registros de passos para hoje.")
+                    } else {
+                        steps.add(bytes)?.let { finishReading("Passos de hoje: $it") }
+                    }
+                }
+                Reading.HEART -> if (heartStopping && command == 0x6A) {
+                    finishReading(heartResult())
+                } else if (heartStarted && !heartStopping && command == 0x69) {
+                    colmiHeartBpm(bytes)?.let {
+                        lastBpm = it
+                        status.text = "Frequência cardíaca ao vivo: $it bpm"
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStop() {
+        stopHeart()
+        super.onStop()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, results: IntArray) {
@@ -205,6 +297,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         stopScan()
+        stopHeart()
         handler.removeCallbacksAndMessages(null)
         link?.close()
         link = null
