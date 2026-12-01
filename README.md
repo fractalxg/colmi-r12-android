@@ -9,7 +9,9 @@ Baixe o APK em [Releases](https://github.com/fractalxg/colmi-r12-android/release
 - **Histórico** com batimentos, SpO₂, estresse e HRV disponíveis no anel.
 - **Dispositivo** com bateria e eixos brutos do acelerômetro.
 
-O app lembra o anel escolhido e consulta automaticamente a bateria e os registros ao abrir após cinco minutos desde a última tentativa na mesma sessão. Também é possível tocar em **Sincronizar agora**. A sincronização Bluetooth ocorre com a tela do app aberta.
+O app lembra o anel escolhido e consulta automaticamente a bateria e os registros ao abrir e em intervalos de cinco minutos enquanto o painel está ativo. Também é possível tocar em **Sincronizar agora**. O painel também lista anéis compatíveis já pareados ou conectados via GATT quando o Android fornece seus nomes.
+
+Para sincronizar com o app fechado, selecione **Sincronizar em segundo plano** e permita notificações. Enquanto o serviço estiver ativo, ele tenta ler os registros a cada cinco minutos. A notificação tem a ação **Parar**. O Android pode atrasar tentativas em repouso ou encerrar o serviço. Após uma parada forçada ou reinício do celular, abra o app novamente.
 
 Adicione **COLMI R12 · Resumo** ou **COLMI R12 · Bateria** pelo menu de widgets do Android. Os widgets exibem as leituras salvas no celular e abrem o painel ao toque. As medições ao vivo ainda são iniciadas pelos botões correspondentes. Históricos dependem de dados já coletados e das funções habilitadas no firmware do anel.
 
@@ -20,8 +22,8 @@ Com JDK 17, Android SDK 35 e Gradle 8.11.1, rode `gradle :app:assembleDebug`.
 Envie uma tag no formato `vMAJOR.MINOR.PATCH` para compilar e publicar o APK:
 
 ```sh
-git tag v0.4.1
-git push origin v0.4.1
+git tag v0.5.1
+git push origin v0.5.1
 ```
 
 O APK de teste usa a chave de depuração do runner. Se o Android rejeitar uma atualização por diferença de assinatura, desinstale a versão anterior antes de instalar a nova.

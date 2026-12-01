@@ -21,6 +21,10 @@ internal data class SavedReading(val text: String, val time: Long) {
 
 internal class RingSnapshots(private val context: Context) {
     private val storage = context.getSharedPreferences("ring_snapshots", Context.MODE_PRIVATE)
+    var backgroundEnabled: Boolean
+        get() = storage.getBoolean("background_enabled", false)
+        set(value) { storage.edit().putBoolean("background_enabled", value).apply() }
+
     val address: String? get() = storage.getString("address", null)
     val ringName: String get() = storage.getString("ring_name", "COLMI R12") ?: "COLMI R12"
     val lastReading: SavedReading?
@@ -28,7 +32,7 @@ internal class RingSnapshots(private val context: Context) {
 
     fun select(address: String, name: String) {
         val edit = storage.edit()
-        if (this.address != address) edit.clear()
+        if (this.address != address) edit.clear().putBoolean("background_enabled", backgroundEnabled)
         edit.putString("address", address).putString("ring_name", name).apply()
         updateRingWidgets(context)
     }

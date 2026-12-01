@@ -22,7 +22,8 @@ import android.view.View
 @SuppressLint("MissingPermission")
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
-    private val adapter by lazy { getSystemService(BluetoothManager::class.java).adapter }
+    private val bluetooth by lazy { getSystemService(BluetoothManager::class.java) }
+    private val adapter by lazy { bluetooth.adapter }
     private val serviceId = UUID.fromString("6e40fff0-b5a3-f393-e0a9-e50e24dcca9e")
     private val writeId = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
     private val notifyId = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
@@ -54,6 +55,7 @@ class MainActivity : Activity() {
     private val actions = mutableListOf<Button>()
     private var selected: BluetoothDevice? = null
     private lateinit var sync: Button
+    private lateinit var backgroundSync: Button
     private val snapshots by lazy { RingSnapshots(this) }
     private val pending = ArrayDeque<Reading>()
     private var autoSync = false
@@ -62,6 +64,14 @@ class MainActivity : Activity() {
     private var visible = false
     private var lastSyncAttempt = -300_000L
     private val runNext = Runnable { nextReading() }
+    private val refreshPanel = object : Runnable {
+        override fun run() {
+            if (!visible) return
+            val remaining = 300_000L - (SystemClock.elapsedRealtime() - lastSyncAttempt)
+            if (remaining <= 0) startSync()
+            handler.postDelayed(this, if (remaining > 0) remaining else 300_000L)
+        }
+    }
     private var lastMotion: String? = null
     private var historyResponse = StringBuilder()
     private val pageBackground = 0xFF0D1719.toInt()
@@ -110,6 +120,8 @@ class MainActivity : Activity() {
             if (autoSync) cancelSync() else startSync()
         }
         root.addView(sync)
+        backgroundSync = button("Ativar sincronização em segundo plano") { toggleBackgroundSync() }
+        root.addView(backgroundSync)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list)
         stopHeartButton = button("Encerrar medição") { stopHeart() }.apply { visibility = View.GONE }
@@ -180,6 +192,31 @@ class MainActivity : Activity() {
         sync.isEnabled = ready || autoSync
         sync.text = if (autoSync) "Parar sincronização" else "Sincronizar agora"
         search.isEnabled = link == null && scanner == null && !autoSync
+        backgroundSync.isEnabled = selected != null || snapshots.backgroundEnabled
+        backgroundSync.text = if (snapshots.backgroundEnabled) "Desativar sincronização em segundo plano"
+            else "Sincronizar em segundo plano"
+    }
+
+    private fun toggleBackgroundSync() {
+        if (snapshots.backgroundEnabled) {
+            snapshots.backgroundEnabled = false
+            stopService(android.content.Intent(this, RingSyncService::class.java))
+            updateActions()
+        } else if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+        } else enableBackgroundSync()
+    }
+
+    private fun enableBackgroundSync() {
+        if (selected == null) return
+        if (requiredPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
+            status.text = "Autorize o Bluetooth em Buscar anéis."
+            return
+        }
+        snapshots.backgroundEnabled = true
+        startForegroundService(android.content.Intent(this, RingSyncService::class.java))
+        updateActions()
     }
 
     private fun restoreRing() {
@@ -254,6 +291,7 @@ class MainActivity : Activity() {
         devices.clear()
         list.removeAllViews()
         status.text = "Buscando anéis próximos…"
+        addKnownRings()
         search.isEnabled = false
         scanner = activeScanner
         updateActions()
@@ -278,19 +316,8 @@ class MainActivity : Activity() {
             if (scanner == null) return
             val device = result.device
             val name = result.scanRecord?.deviceName ?: device.name
-            val matches = Regex("r12|colmi|smart[ _-]*ring", RegexOption.IGNORE_CASE)
-                .containsMatchIn(name.orEmpty())
             val hasService = result.scanRecord?.serviceUuids?.any { it.uuid == serviceId } == true
-            if ((!matches && !hasService) || !devices.add(device.address)) return
-            list.addView(button("Usar ${name ?: "anel COLMI"}") {
-                stopScan()
-                snapshots.select(device.address, name ?: "COLMI R12")
-                selected = device
-                showSavedReadings()
-                list.removeAllViews()
-                updateActions()
-                startSync()
-            })
+            addRingOption(device, name, hasService, null)
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -298,6 +325,30 @@ class MainActivity : Activity() {
             updateActions()
             status.text = "Falha ao buscar anéis ($errorCode). Tente novamente."
         }
+    }
+
+    private fun addKnownRings() {
+        if (requiredPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) return
+        val radio = adapter ?: return
+        val connected = bluetooth.getConnectedDevices(BluetoothProfile.GATT)
+        connected.forEach { addRingOption(it, it.name, false, "Conectado") }
+        radio.bondedDevices.forEach { addRingOption(it, it.name, false, "Pareado") }
+        if (scanner == null && devices.isNotEmpty()) status.text = "Selecione um anel conhecido."
+    }
+
+    private fun addRingOption(device: BluetoothDevice, name: String?, hasService: Boolean, state: String?) {
+        val matches = Regex("r12|colmi|smart[ _-]*ring", RegexOption.IGNORE_CASE).containsMatchIn(name.orEmpty())
+        if ((!matches && !hasService) || !devices.add(device.address)) return
+        val suffix = state?.let { " · $it" }.orEmpty()
+        list.addView(button("Usar ${name ?: "anel COLMI"}$suffix") {
+            stopScan()
+            snapshots.select(device.address, name ?: "COLMI R12")
+            selected = device
+            showSavedReadings()
+            list.removeAllViews()
+            updateActions()
+            startSync()
+        })
     }
 
     private fun connect(device: BluetoothDevice, request: Reading) {
@@ -595,23 +646,36 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         visible = true
+        RingSyncService.setPanelVisible(true)
         showSavedReadings()
-        if (SystemClock.elapsedRealtime() - lastSyncAttempt >= 300_000L) startSync()
+        if (selected == null) addKnownRings()
+        if (snapshots.backgroundEnabled && selected != null &&
+            requiredPermissions().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+            startForegroundService(android.content.Intent(this, RingSyncService::class.java))
+        }
+        refreshPanel.run()
     }
 
     override fun onStop() {
         visible = false
+        handler.removeCallbacks(refreshPanel)
         cancelSync()
         if (scanner != null) {
             stopScan()
             updateActions()
         }
         stopHeart()
+        RingSyncService.setPanelVisible(false)
         super.onStop()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 2) {
+            if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) enableBackgroundSync()
+            else status.text = "Permita notificações para sincronizar com o painel fechado."
+            return
+        }
         if (requestCode != 1) return
         if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) startScan()
         else status.text = "Autorize a busca por Bluetooth nos ajustes do Android."
