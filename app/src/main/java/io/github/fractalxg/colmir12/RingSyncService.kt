@@ -291,7 +291,7 @@ class RingSyncService : Service() {
         }
         if (channel != uartNotify || colmiResponse(bytes) != request.opcode) return
         val result = when (request) {
-            Metric.BATTERY -> bytes.unsigned(1).takeIf { it <= 100 }?.let { "$it%" }
+            Metric.BATTERY -> bytes.unsigned(1).takeIf { it <= 100 }?.let { batteryText(bytes) }
             Metric.STEPS -> if (bytes.unsigned(1) == 0xFF) "Sem registros para hoje" else steps.add(bytes)?.let {
                 String.format(Locale("pt", "BR"), "%,d passos\n%.2f km · %.1f kcal estimadas",
                     it.steps, it.meters / 1000.0, it.milliKilocalories / 1000.0)

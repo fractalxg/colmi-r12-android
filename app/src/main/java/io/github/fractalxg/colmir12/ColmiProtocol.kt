@@ -30,13 +30,17 @@ internal class StepRecords {
     private var expected = 0
     private val records = mutableMapOf<Int, ActivityTotals>()
     private var newCalories = false
+    private val slots = sortedMapOf<Int, ActivityTotals>()
 
     fun clear() {
         day = null
         expected = 0
         records.clear()
         newCalories = false
+        slots.clear()
     }
+
+    fun byTime(): Map<Int, ActivityTotals> = slots.toMap()
 
     fun add(bytes: ByteArray): ActivityTotals? {
         if (bytes.unsigned(1) == 0xF0) {
@@ -56,6 +60,8 @@ internal class StepRecords {
             bytes.littleEndian(9), bytes.littleEndian(11),
             bytes.littleEndian(7) * if (newCalories) 10 else 1
         )
+        val time = bytes.unsigned(4)
+        if (time in 0..95) records[index]?.let { slots[time] = it }
         if (records.size != expected) return null
         return ActivityTotals(
             records.values.sumOf { it.steps }, records.values.sumOf { it.meters },
@@ -68,11 +74,14 @@ internal data class ActivityTotals(val steps: Int, val meters: Int, val milliKil
 
 internal class SampleHistory(private val firstOffset: Int, private val maxSlots: Int) {
     private var expected = 0
+    var interval = 5
+        private set
     private val packets = sortedMapOf<Int, ByteArray>()
 
     fun clear() {
         expected = 0
         packets.clear()
+        interval = 5
     }
 
     fun add(packet: ByteArray): List<Int>? {
@@ -80,6 +89,7 @@ internal class SampleHistory(private val firstOffset: Int, private val maxSlots:
         if (index == 0xFF) return emptyList()
         if (index == 0) {
             // The stress and HRV logs have four data packets after their header.
+            if (maxSlots == 288) interval = packet.unsigned(3).takeIf { it in 1..60 } ?: 5
             expected = if (maxSlots == 48) 5 else packet.unsigned(2).coerceAtMost(64)
             return if (expected <= 1) emptyList() else null
         }
@@ -117,7 +127,7 @@ internal class BigDataFrames(private val type: Int) {
     }
 }
 
-internal data class SleepNight(val daysAgo: Int, val stages: List<Int>)
+internal data class SleepNight(val daysAgo: Int, val stages: List<Int>, val start: Int, val end: Int, val segments: List<Pair<Int, Int>>)
 
 internal fun sleepNights(payload: ByteArray): List<SleepNight> {
     if (payload.isEmpty()) return emptyList()
@@ -129,29 +139,34 @@ internal fun sleepNights(payload: ByteArray): List<SleepNight> {
         val length = payload.unsigned(index + 1)
         index += 2
         if (length < 4 || length % 2 != 0 || index + length > payload.size) return emptyList()
+        val start = payload.littleEndian(index)
+        val end = payload.littleEndian(index + 2)
         val stages = MutableList(6) { 0 }
+        val segments = mutableListOf<Pair<Int, Int>>()
         for (offset in index + 4 until index + length step 2) {
             val stage = payload.unsigned(offset)
-            if (stage in 2..5) stages[stage] += payload.unsigned(offset + 1)
+            val duration = payload.unsigned(offset + 1)
+            if (stage in 2..5) stages[stage] += duration
+            if (duration != 0) segments.add(stage to duration)
         }
-        if (stages.sum() > 0) nights.add(SleepNight(daysAgo, stages))
+        if (stages.sum() > 0) nights.add(SleepNight(daysAgo, stages, start, end, segments))
         index += length
     }
     return nights
 }
 
-internal data class OxygenDay(val daysAgo: Int, val minimum: Int, val maximum: Int, val hours: Int)
+internal data class OxygenDay(val daysAgo: Int, val minimum: Int, val maximum: Int, val hours: Int, val hourly: Map<Int, IntRange>)
 
 internal fun oxygenDays(payload: ByteArray): List<OxygenDay> {
     val days = mutableListOf<OxygenDay>()
     for (offset in 0..(payload.size - 49) step 49) {
-        val ranges = (offset + 1 until offset + 49 step 2).mapNotNull { index ->
+        val ranges = (offset + 1 until offset + 49 step 2).mapIndexedNotNull { hour, index ->
             val min = payload.unsigned(index)
             val max = payload.unsigned(index + 1)
-            if (min in 1..100 && max in min..100) min to max else null
+            if (min in 1..100 && max in min..100) hour to (min..max) else null
         }
         if (ranges.isNotEmpty()) {
-            days.add(OxygenDay(payload.unsigned(offset), ranges.minOf { it.first }, ranges.maxOf { it.second }, ranges.size))
+            days.add(OxygenDay(payload.unsigned(offset), ranges.minOf { it.second.first }, ranges.maxOf { it.second.last }, ranges.size, ranges.toMap()))
         }
     }
     return days
@@ -165,4 +180,13 @@ internal fun decodeMotion(bytes: ByteArray): MotionSample? {
     fun axis(offset: Int): Int =
         ((bytes.unsigned(offset) shl 8) or bytes.unsigned(offset + 1)).toShort().toInt()
     return MotionSample(axis(2), axis(4), axis(6))
+}
+
+internal fun batteryText(packet: ByteArray): String {
+    val percent = "${packet.unsigned(1)}%"
+    return when (packet.unsigned(2)) {
+        0 -> "$percent · Fora da carga"
+        1 -> "$percent · Carregando"
+        else -> percent
+    }
 }

@@ -15,6 +15,10 @@ Para sincronizar com o app fechado, selecione **Sincronizar em segundo plano** e
 
 Adicione **COLMI R12 · Resumo** ou **COLMI R12 · Bateria** pelo menu de widgets do Android. Os widgets exibem as leituras salvas no celular e abrem o painel ao toque. As medições ao vivo ainda são iniciadas pelos botões correspondentes. Históricos dependem de dados já coletados e das funções habilitadas no firmware do anel.
 
+**Treinos** registra as sessões iniciadas pelo painel, com duração e BPM médio e máximo quando há amostras. Mantenha o app aberto durante a sessão. A consulta de sessões gravadas pelo QRing depende de um formato de dados específico do firmware.
+
+Os cartões de atividade, batimentos, estresse e HRV permitem consultar hoje e os seis dias anteriores. Sono mostra a sequência de estágios e SpO₂ detalha os registros por hora. Em **Coleta automática**, as alterações são relidas no anel para confirmar o valor salvo.
+
 ## Compilação e publicação
 
 Com JDK 17, Android SDK 35 e Gradle 8.11.1, rode `gradle :app:assembleDebug`.
@@ -22,8 +26,8 @@ Com JDK 17, Android SDK 35 e Gradle 8.11.1, rode `gradle :app:assembleDebug`.
 Envie uma tag no formato `vMAJOR.MINOR.PATCH` para compilar e publicar o APK:
 
 ```sh
-git tag v0.5.1
-git push origin v0.5.1
+git tag v0.6.1
+git push origin v0.6.1
 ```
 
 O APK de teste usa a chave de depuração do runner. Se o Android rejeitar uma atualização por diferença de assinatura, desinstale a versão anterior antes de instalar a nova.

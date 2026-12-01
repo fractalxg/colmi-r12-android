@@ -13,6 +13,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.app.AlertDialog
+import org.json.JSONArray
+import org.json.JSONObject
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.content.res.ColorStateList
@@ -44,9 +49,24 @@ class MainActivity : Activity() {
         SLEEP("Sono", "Ler noites registradas", 0x27, true),
         STRESS("Estresse de hoje", "Ler histórico", 0x37),
         HRV("HRV de hoje", "Ler histórico", 0x39),
+        HR_SETTING("Batimentos automáticos", "Consultar e ajustar", 0x16),
+        OXYGEN_SETTING("SpO₂ automática", "Consultar e ajustar", 0x2C),
+        STRESS_SETTING("Estresse automático", "Consultar e ajustar", 0x36),
+        WORKOUT("Treinos", "Iniciar treino", 0x69),
         MOTION("Acelerômetro", "Ler movimento", 0xA1)
     }
     private var reading = Reading.BATTERY
+    private var dayOffset = 0
+    private var detailsRequested = false
+    private var pendingSetting: Int? = null
+    private var settingReadBack = false
+    private var workoutMode = ""
+    private var workoutStart = 0L
+    private var workoutSum = 0L
+    private var workoutCount = 0
+    private var workoutPeak = 0
+    private val workoutKeepAlive = Runnable { renewWorkout() }
+    private val sleepDetails = mutableListOf<String>()
     private val steps = StepRecords()
     private val pulseHistory = SampleHistory(6, 288)
     private val wellnessHistory = SampleHistory(3, 48)
@@ -131,6 +151,8 @@ class MainActivity : Activity() {
             "Medições ao vivo" to listOf(Reading.HEART, Reading.OXYGEN),
             "Atividade e descanso" to listOf(Reading.STEPS, Reading.SLEEP),
             "Histórico do anel" to listOf(Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY, Reading.HRV, Reading.STRESS),
+            "Treinos" to listOf(Reading.WORKOUT),
+            "Coleta automática" to listOf(Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING),
             "Dispositivo" to listOf(Reading.BATTERY, Reading.MOTION)
         )
         for ((title, metrics) in groups) {
@@ -180,10 +202,20 @@ class MainActivity : Activity() {
         val value = label("Sem leitura", 20, textForeground, true).apply { setPadding(0, dp(5), 0, 0) }
         values[metric] = value
         addView(value)
-        val action = button(metric.label) { selected?.let { if (link == null) connect(it, metric) } }
+        val action = button(metric.label) {
+            selected?.let { ring ->
+                if (link == null) when (metric) {
+                    Reading.WORKOUT -> chooseWorkout(ring)
+                    Reading.STEPS, Reading.HEART_HISTORY, Reading.STRESS, Reading.HRV -> chooseHistoryDay(ring, metric)
+                    Reading.SLEEP, Reading.OXYGEN_HISTORY -> connect(ring, metric, details = true)
+                    else -> connect(ring, metric)
+                }
+            }
+        }
         action.contentDescription = "${metric.title}. ${metric.label}"
         actions.add(action)
         addView(action)
+        if (metric == Reading.WORKOUT) addView(button("Ver sessões salvas") { showWorkouts() })
     }
 
     private fun updateActions() {
@@ -217,6 +249,148 @@ class MainActivity : Activity() {
         snapshots.backgroundEnabled = true
         startForegroundService(android.content.Intent(this, RingSyncService::class.java))
         updateActions()
+    }
+
+    private fun chooseHistoryDay(ring: BluetoothDevice, metric: Reading) {
+        val formatter = DateTimeFormatter.ofPattern("dd/MM")
+        val dates = (0L..6L).map { LocalDate.now().minusDays(it).format(formatter) }.toTypedArray()
+        dates[0] = "Hoje · ${dates[0]}"
+        AlertDialog.Builder(this).setTitle("Dia da consulta")
+            .setItems(dates) { _, position -> connect(ring, metric, position, details = true) }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun historyDate(): String =
+        LocalDate.now().minusDays(dayOffset.toLong()).format(DateTimeFormatter.ofPattern("dd/MM"))
+
+    private fun clockLabel(minutes: Int): String =
+        String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
+
+    private fun historyDialog(title: String, body: String, points: Map<Int, Int> = emptyMap(), lastSlot: Int = 1) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            setBackgroundColor(pageBackground)
+        }
+        if (points.isNotEmpty()) {
+            panel.addView(object : View(this) {
+                private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(canvas: Canvas) {
+                    super.onDraw(canvas)
+                    val min = minOf(0, points.values.min())
+                    val range = (points.values.max() - min).coerceAtLeast(1)
+                    val width = (width - dp(12)).coerceAtLeast(1).toFloat()
+                    val height = (height - dp(12)).coerceAtLeast(1).toFloat()
+                    paint.color = muted
+                    paint.strokeWidth = dp(1).toFloat()
+                    canvas.drawLine(dp(6).toFloat(), height, width + dp(6), height, paint)
+                    paint.color = accent
+                    paint.strokeWidth = dp(2).toFloat()
+                    var previous: Triple<Int, Float, Float>? = null
+                    for ((slot, value) in points.toSortedMap()) {
+                        val x = dp(6) + slot.toFloat() / lastSlot.coerceAtLeast(1) * width
+                        val y = height - (value - min).toFloat() / range * (height - dp(6))
+                        previous?.let { (index, px, py) ->
+                            if (slot == index + 1) canvas.drawLine(px, py, x, y, paint)
+                        }
+                        canvas.drawCircle(x, y, dp(2).toFloat(), paint)
+                        previous = Triple(slot, x, y)
+                    }
+                }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dp(104))
+                contentDescription = "Gráfico das leituras ao longo do dia"
+            })
+            panel.addView(label("00:00                                  23:59", 12, muted))
+        }
+        panel.addView(label(body, 15, textForeground))
+        AlertDialog.Builder(this).setTitle(title)
+            .setView(ScrollView(this).apply { addView(panel) })
+            .setPositiveButton("Fechar", null).show()
+    }
+
+    private fun settingsPacket(): ByteArray {
+        val value = pendingSetting ?: return colmiPacket(reading.command, 1)
+        return if (reading == Reading.HR_SETTING) colmiPacket(reading.command, 2, if (value == 0) 2 else 1, value)
+        else colmiPacket(reading.command, 2, value)
+    }
+
+    private fun showSetting(bytes: ByteArray) {
+        if (bytes.unsigned(1) != 1) return
+        val enabled = bytes.unsigned(2)
+        if (enabled !in 0..2) return
+        val metric = reading
+        val current = if (enabled != 1) 0 else if (metric == Reading.HR_SETTING) bytes.unsigned(3) else 1
+        if (enabled == 1 && current == 0) return
+        val desired = pendingSetting
+        val text = when {
+            current == 0 -> "Desativada"
+            metric == Reading.HR_SETTING -> "A cada $current min"
+            else -> "Ativada"
+        }
+        finishReading(if (desired == null) "Configuração consultada."
+            else if (current == desired) "Configuração salva no anel."
+            else "O anel retornou um valor diferente do solicitado.", text)
+        val ring = selected ?: return
+        if (desired != null || !visible) return
+        val options = if (metric == Reading.HR_SETTING) intArrayOf(0, 5, 10, 15, 20, 30, 45, 60) else intArrayOf(0, 1)
+        val titles = options.map { value ->
+            when {
+                value == 0 -> "Desativar"
+                metric == Reading.HR_SETTING -> "A cada $value min"
+                else -> "Ativar"
+            }
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("${metric.title} · $text")
+            .setItems(titles) { _, index ->
+                if (link == null) connect(ring, metric, setting = options[index])
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun chooseWorkout(ring: BluetoothDevice) {
+        val modes = arrayOf("Caminhada", "Corrida", "Ciclismo", "Outro")
+        AlertDialog.Builder(this).setTitle("Modalidade do treino").setItems(modes) { _, index ->
+            workoutMode = modes[index]
+            workoutStart = 0L
+            connect(ring, Reading.WORKOUT)
+        }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun renewWorkout() {
+        val gatt = link ?: return
+        if (reading != Reading.WORKOUT || !heartStarted || heartStopping) return
+        writePacket(gatt, colmiPacket(0x1E, 3))
+        handler.postDelayed(workoutKeepAlive, 60_000)
+    }
+
+    private fun saveWorkout(): String? {
+        if (workoutStart == 0L) return null
+        val seconds = (SystemClock.elapsedRealtime() - workoutStart) / 1000L
+        workoutStart = 0
+        val session = JSONObject().put("mode", workoutMode).put("seconds", seconds)
+            .put("time", System.currentTimeMillis() - seconds * 1000L)
+        if (workoutCount > 0) session.put("average", workoutSum / workoutCount).put("peak", workoutPeak)
+        val prior = snapshots.workouts()
+        val updated = JSONArray().put(session)
+        for (index in 0 until prior.length()) updated.put(prior.getJSONObject(index))
+        snapshots.saveWorkouts(updated)
+        return workoutText(session)
+    }
+
+    private fun workoutText(session: JSONObject): String {
+        val seconds = session.optLong("seconds")
+        val duration = if (seconds < 60) "${seconds}s" else "${seconds / 60}min ${seconds % 60}s"
+        val time = SavedReading("", session.optLong("time"))
+        val heart = if (session.has("average"))
+            "\nBPM médio ${session.optInt("average")} · Pico ${session.optInt("peak")}" else "\nSem batimentos registrados"
+        return "${session.optString("mode")} · $duration\n${time.dateLabel()} às ${time.timeLabel()}$heart"
+    }
+
+    private fun showWorkouts() {
+        val entries = snapshots.workouts()
+        val details = (0 until entries.length()).joinToString("\n\n") { workoutText(entries.getJSONObject(it)) }
+        historyDialog("Sessões salvas", details.ifEmpty { "Inicie um treino neste app para registrar a sessão." })
     }
 
     private fun restoreRing() {
@@ -351,7 +525,14 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun connect(device: BluetoothDevice, request: Reading) {
+    private fun connect(
+        device: BluetoothDevice, request: Reading, offset: Int = 0, details: Boolean = false, setting: Int? = null
+    ) {
+        dayOffset = offset
+        detailsRequested = details
+        pendingSetting = setting
+        settingReadBack = false
+        sleepDetails.clear()
         reading = request
         steps.clear()
         pulseHistory.clear()
@@ -379,10 +560,16 @@ class MainActivity : Activity() {
     }
 
     private val stopTimeout = Runnable { finishReading("Medição encerrada.", measurementResult()) }
-    private val completeHistory = Runnable { finishReading("Histórico atualizado.", historyResponse.toString().ifEmpty { "Sem registros armazenados" }) }
+    private val completeHistory = Runnable {
+        val summary = historyResponse.toString().ifEmpty { "Sem registros armazenados" }
+        val detailed = if (reading == Reading.SLEEP) sleepDetails.joinToString("\n\n").ifEmpty { summary } else summary
+        finishReading("Histórico atualizado.", summary)
+        if (detailsRequested && visible) historyDialog(reading.title, detailed)
+    }
 
     private fun measurementResult(): String = when (reading) {
         Reading.HEART -> lastBpm?.let { "$it bpm (última leitura)" }
+        Reading.WORKOUT -> saveWorkout()
         Reading.OXYGEN -> lastBpm?.let { "$it%" }
         Reading.MOTION -> lastMotion
         else -> null
@@ -394,6 +581,7 @@ class MainActivity : Activity() {
         heartStopping = true
         stopHeartButton.isEnabled = false
         handler.removeCallbacks(readTimeout)
+        handler.removeCallbacks(workoutKeepAlive)
         val packet = when (reading) {
             Reading.MOTION -> colmiPacket(0xA1, 5)
             Reading.OXYGEN -> colmiPacket(0x6A, 3)
@@ -407,14 +595,16 @@ class MainActivity : Activity() {
         handler.removeCallbacks(readTimeout)
         handler.removeCallbacks(stopTimeout)
         handler.removeCallbacks(completeHistory)
+        handler.removeCallbacks(workoutKeepAlive)
         stopHeartButton.visibility = View.GONE
         val current = link
         link = null
         current?.close()
         status.text = message
-        if (result != null) {
-            values[reading]?.text = result
-            if (reading != Reading.MOTION) snapshots.save(reading.name, result)
+        val displayResult = result ?: if (reading == Reading.WORKOUT) saveWorkout() else null
+        if (displayResult != null && dayOffset == 0) {
+            values[reading]?.text = displayResult
+            if (reading != Reading.MOTION) snapshots.save(reading.name, displayResult)
         }
         if (autoSync) {
             if (result == null) syncFailures++ else syncSuccess++
@@ -459,12 +649,14 @@ class MainActivity : Activity() {
                 finishReading("Canal de comandos indisponível.")
             } else {
                 val packet = when (reading) {
-                    Reading.STEPS -> colmiPacket(0x43, 0, 0x0F, 0, 0x5F, 1)
-                    Reading.HEART -> colmiPacket(0x69, 1, 0)
+                    Reading.STEPS -> colmiPacket(0x43, dayOffset, 0x0F, 0, 0x5F, 1)
+                    Reading.HEART, Reading.WORKOUT -> colmiPacket(0x69, 1, 0)
+                    Reading.HRV, Reading.STRESS -> colmiPacket(reading.command, dayOffset)
+                    Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING -> settingsPacket()
                     Reading.OXYGEN -> colmiPacket(0x69, 3, 0x25)
                     Reading.MOTION -> colmiPacket(0xA1, 4)
                     Reading.HEART_HISTORY -> {
-                        val time = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
+                        val time = LocalDate.now().minusDays(dayOffset.toLong()).atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
                         colmiPacket(0x15, *IntArray(4) { index -> ((time shr (index * 8)) and 255).toInt() })
                     }
                     Reading.SLEEP, Reading.OXYGEN_HISTORY ->
@@ -480,9 +672,14 @@ class MainActivity : Activity() {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     if (heartStarted) stopHeart()
                     else finishReading("O anel rejeitou o comando ($status).")
-                } else if (!heartStarted && reading in setOf(Reading.HEART, Reading.OXYGEN, Reading.MOTION)) {
+                } else if (pendingSetting != null && !settingReadBack) {
+                    settingReadBack = true
+                    if (!writePacket(gatt, colmiPacket(reading.command, 1))) {
+                        finishReading("Não foi possível confirmar a configuração no anel.")
+                    }
+                } else if (!heartStarted && reading in setOf(Reading.HEART, Reading.OXYGEN, Reading.MOTION, Reading.WORKOUT)) {
                     heartStarted = true
-                    if (reading == Reading.HEART && !writePacket(gatt, colmiPacket(0x1E, 3))) {
+                    if ((reading == Reading.HEART || reading == Reading.WORKOUT) && !writePacket(gatt, colmiPacket(0x1E, 3))) {
                         stopHeart()
                     } else {
                         this@MainActivity.status.text = if (reading == Reading.MOTION) "Mova a mão para atualizar os eixos."
@@ -490,7 +687,18 @@ class MainActivity : Activity() {
                         stopHeartButton.isEnabled = true
                         stopHeartButton.visibility = View.VISIBLE
                         handler.removeCallbacks(readTimeout)
-                        handler.postDelayed(readTimeout, if (reading == Reading.MOTION) 20000 else 45000)
+                        if (reading == Reading.WORKOUT) {
+                            workoutStart = SystemClock.elapsedRealtime()
+                            workoutCount = 0
+                            workoutSum = 0
+                            workoutPeak = 0
+                            stopHeartButton.text = "Encerrar treino"
+                            this@MainActivity.status.text = "$workoutMode em andamento · mantenha o app aberto."
+                            handler.postDelayed(workoutKeepAlive, 60_000)
+                        } else {
+                            stopHeartButton.text = "Encerrar medição"
+                            handler.postDelayed(readTimeout, if (reading == Reading.MOTION) 20000 else 45000)
+                        }
                     }
                 }
             }
@@ -556,18 +764,32 @@ class MainActivity : Activity() {
         if (command != reading.command) return
         when (reading) {
             Reading.BATTERY -> if (bytes.unsigned(1) <= 100) {
-                finishReading("Bateria atualizada.", "${bytes.unsigned(1)}%")
+                finishReading("Bateria atualizada.", batteryText(bytes))
             }
             Reading.STEPS -> if (bytes.unsigned(1) == 0xFF) {
-                finishReading("Consulta concluída.", "Sem registros para hoje")
+                finishReading("Consulta concluída.", "Sem registros nesse dia")
+                if (detailsRequested && visible) historyDialog("Atividade · ${historyDate()}", "Sem registros nesse dia")
             } else {
                 steps.add(bytes)?.let {
                     val result = String.format(java.util.Locale("pt", "BR"),
                         "%,d passos\n%.2f km · %.1f kcal estimadas", it.steps, it.meters / 1000.0,
                         it.milliKilocalories / 1000.0)
                     finishReading("Atividade atualizada.", result)
+                    if (detailsRequested && visible) {
+                        val slots = steps.byTime()
+                        historyDialog("Atividade · ${historyDate()}", result + "\n\n" +
+                            slots.entries.joinToString("\n") { (slot, total) -> "${clockLabel(slot * 15)} · ${total.steps} passos" },
+                            slots.mapValues { it.value.steps }, 95)
+                    }
                 }
             }
+            Reading.WORKOUT -> colmiHeartBpm(bytes)?.let {
+                workoutSum += it
+                workoutCount++
+                workoutPeak = maxOf(workoutPeak, it)
+                values[reading]?.text = "$workoutMode · $it bpm"
+            }
+            Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING -> showSetting(bytes)
             Reading.HEART -> colmiHeartBpm(bytes)?.let {
                 lastBpm = it
                 values[reading]?.text = "$it bpm"
@@ -600,17 +822,38 @@ class MainActivity : Activity() {
             Reading.HRV -> " ms"
             else -> "/100"
         }
-        if (reading == Reading.HEART_HISTORY && valid.isNotEmpty()) {
+        if (dayOffset == 0 && reading == Reading.HEART_HISTORY && valid.isNotEmpty()) {
             snapshots.save("SYNC_HEART", "${valid.last()} bpm")
         }
         val result = if (valid.isEmpty()) "Sem registros para hoje"
         else "${valid.last()}$unit · última leitura\n${valid.min()}–${valid.max()}$unit · ${valid.size} amostras"
-        finishReading("Histórico atualizado.", result)
+        finishReading("Histórico atualizado.", result.replace("para hoje", "nesse dia"))
+        if (detailsRequested && visible) {
+            val interval = if (reading == Reading.HEART_HISTORY) pulseHistory.interval else 30
+            val indexed = samples.withIndex().filter { it.value in valid && it.index * interval < 1440 }
+                .associate { it.index to it.value }
+            val rows = indexed.entries.joinToString("\n") { (index, value) -> "${clockLabel(index * interval)} · $value$unit" }
+            historyDialog("${reading.title.substringBefore(" de hoje")} · ${historyDate()}",
+                if (rows.isEmpty()) "Sem registros nesse dia" else "$result\n\n$rows", indexed, 1439 / interval)
+        }
     }
 
     private fun appendHistory(payload: ByteArray) {
         val result = if (reading == Reading.SLEEP) {
             val nights = sleepNights(payload).sortedBy { it.daysAgo }
+            if (detailsRequested) nights.forEach { night ->
+                val date = LocalDate.now().minusDays(night.daysAgo.toLong())
+                var minute = night.start
+                val startedYesterday = night.start > night.end
+                val names = mapOf(2 to "Leve", 3 to "Profundo", 4 to "REM", 5 to "Acordado")
+                val timeline = night.segments.joinToString("\n") { (stage, length) ->
+                    val time = clockLabel(minute % 1440)
+                    minute += length
+                    "$time · ${names[stage] ?: "Sem classificação"} · ${duration(length)}"
+                }
+                val startDay = (if (startedYesterday) date.minusDays(1) else date).format(DateTimeFormatter.ofPattern("dd/MM"))
+                sleepDetails.add("$startDay · ${clockLabel(night.start)} → ${dayLabel(night.daysAgo)} · ${clockLabel(night.end)}\n$timeline")
+            }
             nights.firstOrNull()?.let { night ->
                 snapshots.save("SYNC_SLEEP", duration(night.stages.subList(2, 5).sum()) + " · " + dayLabel(night.daysAgo))
             }
@@ -625,8 +868,11 @@ class MainActivity : Activity() {
             days.firstOrNull()?.let { day ->
                 snapshots.save("SYNC_OXYGEN", "${day.minimum}–${day.maximum}% · ${dayLabel(day.daysAgo)}")
             }
-            days.joinToString("\n") { day ->
-                "${dayLabel(day.daysAgo)} · ${day.minimum}–${day.maximum}% · ${day.hours} h com registros"
+            days.joinToString(if (detailsRequested) "\n\n" else "\n") { day ->
+                val summary = "${dayLabel(day.daysAgo)} · ${day.minimum}–${day.maximum}% · ${day.hours} h com registros"
+                if (!detailsRequested) summary else summary + "\n" + day.hourly.entries.joinToString("\n") {
+                    (hour, range) -> "${clockLabel(hour * 60)} · ${range.first}–${range.last}%"
+                }
             }
         }
         if (result.isNotEmpty()) {
@@ -684,6 +930,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         stopScan()
         stopHeart()
+        if (reading == Reading.WORKOUT) saveWorkout()
         handler.removeCallbacksAndMessages(null)
         link?.close()
         link = null
