@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     private var historyResponse = StringBuilder()
     private val pageBackground = 0xFF0D1719.toInt()
     private val surface = 0xFF172628.toInt()
-    private val foreground = 0xFFF0FAF7.toInt()
+    private val textForeground = 0xFFF0FAF7.toInt()
     private val muted = 0xFFA6BFBB.toInt()
     private val accent = 0xFF91F1CE.toInt()
     private var lastBpm: Int? = null
@@ -89,7 +89,7 @@ class MainActivity : Activity() {
             insets
         }
 
-        root.addView(label("COLMI R12", 34, foreground, true))
+        root.addView(label("COLMI R12", 34, textForeground, true))
         status = label("Aproxime o anel para começar.", 16, muted).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -136,7 +136,7 @@ class MainActivity : Activity() {
         textSize = 15f
         minHeight = dp(48)
         background = rounded(if (primary) accent else 0xFF29443F.toInt(), 14)
-        val color = if (primary) Color.rgb(13, 33, 28) else foreground
+        val color = if (primary) Color.rgb(13, 33, 28) else textForeground
         setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(0xFF8FA9A3.toInt(), color)))
         setPadding(dp(14), dp(8), dp(14), dp(8))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
@@ -149,7 +149,7 @@ class MainActivity : Activity() {
         setPadding(dp(16), dp(14), dp(16), dp(14))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
         addView(label(metric.title, 15, muted, true))
-        val value = label("Sem leitura", 20, foreground, true).apply { setPadding(0, dp(5), 0, 0) }
+        val value = label("Sem leitura", 20, textForeground, true).apply { setPadding(0, dp(5), 0, 0) }
         values[metric] = value
         addView(value)
         val action = button(metric.label) { selected?.let { if (link == null) connect(it, metric) } }
