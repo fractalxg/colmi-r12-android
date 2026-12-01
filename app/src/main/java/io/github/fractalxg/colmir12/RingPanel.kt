@@ -40,7 +40,7 @@ internal data class PanelSection(val title: String, val metrics: List<PanelMetri
 
 internal sealed interface PanelDialog {
     data class Choice(val title: String, val options: List<String>, val choose: (Int) -> Unit) : PanelDialog
-    data class History(val title: String, val body: String, val points: Map<Int, Int>, val lastSlot: Int) : PanelDialog
+    data class History(val title: String, val body: String, val points: Map<Int, Int>, val lastSlot: Int, val sleep: List<SleepChartData> = emptyList()) : PanelDialog
 }
 
 @Composable
@@ -175,6 +175,7 @@ internal fun RingPanel(
                     Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (dialog.points.isNotEmpty()) HistoryChart(dialog.points, dialog.lastSlot)
+                        dialog.sleep.forEach { SleepStageChart(it) }
                         Text(dialog.body)
                     }
                 },

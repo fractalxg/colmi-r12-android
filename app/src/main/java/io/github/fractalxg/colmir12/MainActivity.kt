@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private var workoutCount = 0
     private var workoutPeak = 0
     private val workoutKeepAlive = Runnable { renewWorkout() }
+    private val sleepCharts = mutableListOf<SleepChartData>()
     private val sleepDetails = mutableListOf<String>()
     private val steps = StepRecords()
     private val pulseHistory = SampleHistory(6, 288)
@@ -420,6 +421,7 @@ class MainActivity : ComponentActivity() {
         pendingSetting = setting
         settingReadBack = false
         sleepDetails.clear()
+        sleepCharts.clear()
         reading = request
         steps.clear()
         pulseHistory.clear()
@@ -449,7 +451,9 @@ class MainActivity : ComponentActivity() {
         val summary = historyResponse.toString().ifEmpty { "Sem registros armazenados" }
         val detailed = if (reading == Reading.SLEEP) sleepDetails.joinToString("\n\n").ifEmpty { summary } else summary
         finishReading("Histórico atualizado.", summary)
-        if (detailsRequested && visible) historyDialog(reading.title, detailed)
+        if (detailsRequested && visible) {
+            dialog = PanelDialog.History(reading.title, detailed, emptyMap(), 1, sleepCharts.toList())
+        }
     }
 
     private fun measurementResult(): String = when (reading) {
@@ -736,6 +740,10 @@ class MainActivity : ComponentActivity() {
                     "$time · ${names[stage] ?: "Sem classificação"} · ${duration(length)}"
                 }
                 val startDay = (if (startedYesterday) date.minusDays(1) else date).format(DateTimeFormatter.ofPattern("dd/MM"))
+                sleepCharts.add(SleepChartData(
+                    "$startDay · ${clockLabel(night.start)} → ${dayLabel(night.daysAgo)} · ${clockLabel(night.end)}",
+                    night.segments.toList()
+                ))
                 sleepDetails.add("$startDay · ${clockLabel(night.start)} → ${dayLabel(night.daysAgo)} · ${clockLabel(night.end)}\n$timeline")
             }
             nights.firstOrNull()?.let { night ->
