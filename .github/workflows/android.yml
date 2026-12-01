@@ -51,7 +51,7 @@ jobs:
         run: |
           gradle --no-daemon --stacktrace :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "colmi-r12-${APP_VERSION}.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "colmi-r12-${APP_VERSION}.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "colmi-r12-${APP_VERSION}.apk"
       - name: Publicar no GitHub Releases
         if: steps.version.outputs.published != 'true'
         env:

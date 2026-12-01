@@ -256,10 +256,10 @@ private fun AppearanceDialog(
                 modifier = Modifier.padding(top = 6.dp))
             Column(Modifier.selectableGroup()) {
                 for (option in MiniMetric.entries) {
-                    Row(Modifier.fillMaxWidth().selectable(min == option, role = Role.RadioButton,
+                    Row(Modifier.fillMaxWidth().selectable(mini == option, role = Role.RadioButton,
                         onClick = { selectMetric(option) }).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(min == option, onClick = null)
+                        RadioButton(mini == option, onClick = null)
                         Text(option.label, Modifier.padding(start = 10.dp))
                     }
                 }
