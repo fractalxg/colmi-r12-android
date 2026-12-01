@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_battery_description">Bateria do COLMI R12 e horário da última consulta.</string>
+    <string name="widget_summary_description">Passos, batimentos, oxigenação, sono e bateria do COLMI R12.</string>
+</resources>

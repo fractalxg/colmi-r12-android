@@ -12,5 +12,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".RingSummaryWidget" android:exported="false" android:label="COLMI R12 · Resumo">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ring_summary_info" />
+        </receiver>
+        <receiver android:name=".RingBatteryWidget" android:exported="false" android:label="COLMI R12 · Bateria">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ring_battery_info" />
+        </receiver>
     </application>
 </manifest>

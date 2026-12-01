@@ -16,6 +16,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.content.res.ColorStateList
+import android.os.SystemClock
 import android.view.View
 
 @SuppressLint("MissingPermission")
@@ -52,6 +53,15 @@ class MainActivity : Activity() {
     private val values = mutableMapOf<Reading, TextView>()
     private val actions = mutableListOf<Button>()
     private var selected: BluetoothDevice? = null
+    private lateinit var sync: Button
+    private val snapshots by lazy { RingSnapshots(this) }
+    private val pending = ArrayDeque<Reading>()
+    private var autoSync = false
+    private var syncSuccess = 0
+    private var syncFailures = 0
+    private var visible = false
+    private var lastSyncAttempt = -300_000L
+    private val runNext = Runnable { nextReading() }
     private var lastMotion: String? = null
     private var historyResponse = StringBuilder()
     private val pageBackground = 0xFF0D1719.toInt()
@@ -96,6 +106,10 @@ class MainActivity : Activity() {
         root.addView(status)
         search = button("Buscar anéis", true) { startScan() }
         root.addView(search)
+        sync = button("Sincronizar agora") {
+            if (autoSync) cancelSync() else startSync()
+        }
+        root.addView(sync)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list)
         stopHeartButton = button("Encerrar medição") { stopHeart() }.apply { visibility = View.GONE }
@@ -112,6 +126,8 @@ class MainActivity : Activity() {
             metrics.forEach { root.addView(metricCard(it)) }
         }
         setContentView(scroll)
+        restoreRing()
+        showSavedReadings()
         updateActions()
     }
 
@@ -159,13 +175,73 @@ class MainActivity : Activity() {
     }
 
     private fun updateActions() {
-        actions.forEach { it.isEnabled = selected != null && link == null && scanner == null }
+        val ready = selected != null && link == null && scanner == null && !autoSync
+        actions.forEach { it.isEnabled = ready }
+        sync.isEnabled = ready || autoSync
+        sync.text = if (autoSync) "Parar sincronização" else "Sincronizar agora"
+        search.isEnabled = link == null && scanner == null && !autoSync
     }
 
+    private fun restoreRing() {
+        val address = snapshots.address ?: return
+        if (!BluetoothAdapter.checkBluetoothAddress(address)) return
+        selected = adapter?.getRemoteDevice(address)
+        if (selected != null) status.text = "${snapshots.ringName} selecionado."
+    }
+
+    private fun showSavedReadings() {
+        for ((metric, view) in values) {
+            val saved = snapshots.read(metric.name)
+            view.text = if (saved == null) "Sem leitura"
+            else if (metric == Reading.STEPS && !saved.isToday()) "${saved.text}\nConsulta de ${saved.dateLabel()}"
+            else saved.text
+        }
+    }
+
+    private fun startSync() {
+        if (!visible || selected == null || link != null || scanner != null || autoSync) return
+        if (requiredPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
+            status.text = "Autorize o Bluetooth em Buscar anéis para sincronizar."
+            return
+        }
+        if (adapter?.isEnabled != true) {
+            status.text = "Ative o Bluetooth para sincronizar."
+            return
+        }
+        lastSyncAttempt = SystemClock.elapsedRealtime()
+        pending.addAll(listOf(Reading.BATTERY, Reading.STEPS, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
+            Reading.SLEEP, Reading.STRESS, Reading.HRV))
+        syncSuccess = 0
+        syncFailures = 0
+        autoSync = true
+        nextReading()
+    }
+
+    private fun nextReading() {
+        val ring = selected
+        if (!visible || !autoSync || ring == null) return
+        val metric = pending.removeFirstOrNull()
+        if (metric == null) {
+            autoSync = false
+            status.text = if (syncFailures == 0) "Sincronização concluída." else "$syncSuccess consultas recebidas · $syncFailures sem resposta."
+            updateActions()
+        } else connect(ring, metric)
+    }
+
+    private fun cancelSync() {
+        if (!autoSync) return
+        autoSync = false
+        pending.clear()
+        handler.removeCallbacks(runNext)
+        finishReading("Sincronização interrompida.")
+    }
+
+    private fun requiredPermissions() = if (Build.VERSION.SDK_INT >= 31)
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
     private fun startScan() {
-        val permissions = if (Build.VERSION.SDK_INT >= 31)
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val permissions = requiredPermissions()
         if (permissions.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
             requestPermissions(permissions, 1)
             return
@@ -176,8 +252,6 @@ class MainActivity : Activity() {
             return
         }
         devices.clear()
-        selected = null
-        values.values.forEach { it.text = "Sem leitura" }
         list.removeAllViews()
         status.text = "Buscando anéis próximos…"
         search.isEnabled = false
@@ -190,7 +264,7 @@ class MainActivity : Activity() {
     private val scanTimeout = Runnable {
         stopScan()
         status.text = if (devices.isEmpty()) "Nenhum anel encontrado." else "Selecione seu anel."
-        search.isEnabled = true
+        updateActions()
     }
 
     private fun stopScan() {
@@ -210,18 +284,18 @@ class MainActivity : Activity() {
             if ((!matches && !hasService) || !devices.add(device.address)) return
             list.addView(button("Usar ${name ?: "anel COLMI"}") {
                 stopScan()
-                if (selected?.address != device.address) values.values.forEach { it.text = "Sem leitura" }
+                snapshots.select(device.address, name ?: "COLMI R12")
                 selected = device
+                showSavedReadings()
                 list.removeAllViews()
-                status.text = "${name ?: "COLMI R12"} selecionado. Escolha uma leitura."
-                search.isEnabled = true
                 updateActions()
+                startSync()
             })
         }
 
         override fun onScanFailed(errorCode: Int) {
             stopScan()
-            search.isEnabled = true
+            updateActions()
             status.text = "Falha ao buscar anéis ($errorCode). Tente novamente."
         }
     }
@@ -239,7 +313,7 @@ class MainActivity : Activity() {
         heartStopping = false
         stopScan()
         search.isEnabled = false
-        status.text = "Conectando ao anel…"
+        status.text = if (autoSync) "Sincronizando ${request.title.lowercase()}…" else "Conectando ao anel…"
         link = device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (link == null) finishReading("Não foi possível conectar ao anel.")
         else {
@@ -287,9 +361,19 @@ class MainActivity : Activity() {
         link = null
         current?.close()
         status.text = message
-        if (result != null) values[reading]?.text = result
-        search.isEnabled = true
+        if (result != null) {
+            values[reading]?.text = result
+            if (reading != Reading.MOTION) snapshots.save(reading.name, result)
+        }
+        if (autoSync) {
+            if (result == null) syncFailures++ else syncSuccess++
+        }
+        if (autoSync && reading == Reading.BATTERY && result == null) {
+            autoSync = false
+            pending.clear()
+        }
         updateActions()
+        if (autoSync) handler.postDelayed(runNext, 350)
     }
 
     private fun onLink(gatt: BluetoothGatt, action: () -> Unit) {
@@ -457,6 +541,9 @@ class MainActivity : Activity() {
             Reading.HRV -> " ms"
             else -> "/100"
         }
+        if (reading == Reading.HEART_HISTORY && valid.isNotEmpty()) {
+            snapshots.save("SYNC_HEART", "${valid.last()} bpm")
+        }
         val result = if (valid.isEmpty()) "Sem registros para hoje"
         else "${valid.last()}$unit · última leitura\n${valid.min()}–${valid.max()}$unit · ${valid.size} amostras"
         finishReading("Histórico atualizado.", result)
@@ -464,14 +551,22 @@ class MainActivity : Activity() {
 
     private fun appendHistory(payload: ByteArray) {
         val result = if (reading == Reading.SLEEP) {
-            sleepNights(payload).sortedBy { it.daysAgo }.joinToString("\n\n") { night ->
+            val nights = sleepNights(payload).sortedBy { it.daysAgo }
+            nights.firstOrNull()?.let { night ->
+                snapshots.save("SYNC_SLEEP", duration(night.stages.subList(2, 5).sum()) + " · " + dayLabel(night.daysAgo))
+            }
+            nights.joinToString("\n\n") { night ->
                 val minutes = night.stages.subList(2, 5).sum()
                 "${dayLabel(night.daysAgo)} · ${duration(minutes)} de sono\n" +
                     "Leve ${duration(night.stages[2])} · Profundo ${duration(night.stages[3])}\n" +
                     "REM ${duration(night.stages[4])} · Acordado ${duration(night.stages[5])}"
             }
         } else {
-            oxygenDays(payload).sortedBy { it.daysAgo }.joinToString("\n") { day ->
+            val days = oxygenDays(payload).sortedBy { it.daysAgo }
+            days.firstOrNull()?.let { day ->
+                snapshots.save("SYNC_OXYGEN", "${day.minimum}–${day.maximum}% · ${dayLabel(day.daysAgo)}")
+            }
+            days.joinToString("\n") { day ->
                 "${dayLabel(day.daysAgo)} · ${day.minimum}–${day.maximum}% · ${day.hours} h com registros"
             }
         }
@@ -489,7 +584,20 @@ class MainActivity : Activity() {
     private fun duration(minutes: Int): String =
         if (minutes < 60) "${minutes}min" else "${minutes / 60}h ${minutes % 60}min"
 
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        showSavedReadings()
+        if (SystemClock.elapsedRealtime() - lastSyncAttempt >= 300_000L) startSync()
+    }
+
     override fun onStop() {
+        visible = false
+        cancelSync()
+        if (scanner != null) {
+            stopScan()
+            updateActions()
+        }
         stopHeart()
         super.onStop()
     }
