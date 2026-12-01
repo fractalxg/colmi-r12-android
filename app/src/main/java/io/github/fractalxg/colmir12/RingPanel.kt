@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 internal data class PanelAction(val title: String, val enabled: Boolean, val run: () -> Unit)
-internal data class PanelMetric(val title: String, val value: String, val action: PanelAction, val secondary: PanelAction?)
+internal data class PanelMetric(val title: String, val value: String, val action: PanelAction, val secondary: PanelAction?, val sleep: SleepChartData? = null)
 internal data class PanelSection(val title: String, val metrics: List<PanelMetric>)
 
 internal sealed interface PanelDialog {
@@ -207,14 +207,28 @@ private fun MetricCard(metric: PanelMetric, featured: Boolean, palette: RingPale
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomEnd = 26.dp, bottomStart = 10.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(metric.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            val headline = metric.value.substringBefore('\n')
+            val isSleep = metric.title == "Sono"
+            if (isSleep) {
+                ActionButton(metric.action, Modifier.wrapContentWidth())
+                metric.secondary?.let { ActionButton(it, Modifier.wrapContentWidth(), primary = true) }
+                if (metric.sleep != null && metric.sleep.segments.any { it.second > 0 && it.first in 2..5 }) {
+                    SleepStageChart(metric.sleep)
+                } else {
+                    Text("Sincronize com o anel para carregar o gráfico de sono.",
+                        style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+                }
+            }
+            val summary = if (isSleep) metric.value.substringBefore("\n\n") else metric.value
+            val headline = summary.substringBefore('\n')
             Text(headline, style = if (headline.length <= 20 && headline != "Sem leitura") MaterialTheme.typography.headlineMedium
                 else MaterialTheme.typography.bodyLarge)
-            metric.value.substringAfter('\n', "").takeIf { it.isNotEmpty() }?.let {
+            summary.substringAfter('\n', "").takeIf { it.isNotEmpty() }?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
             }
-            ActionButton(metric.action, Modifier.wrapContentWidth(), primary = featured)
-            metric.secondary?.let { ActionButton(it, Modifier.wrapContentWidth()) }
+            if (!isSleep) {
+                ActionButton(metric.action, Modifier.wrapContentWidth(), primary = featured)
+                metric.secondary?.let { ActionButton(it, Modifier.wrapContentWidth()) }
+            }
         }
     }
 }

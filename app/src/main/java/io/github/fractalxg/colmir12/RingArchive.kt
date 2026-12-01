@@ -5,11 +5,19 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 
 internal class RingArchive(context: Context) :
     SQLiteOpenHelper(context.applicationContext, "ring_archive.db", null, 1) {
+    companion object {
+        private val changes = MutableStateFlow(0L)
+        val revision = changes.asStateFlow()
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE history (ring TEXT, metric TEXT, day TEXT, record TEXT NOT NULL, coverage INTEGER NOT NULL, PRIMARY KEY (ring, metric, day))")
     }
@@ -44,6 +52,15 @@ internal class RingArchive(context: Context) :
         } finally {
             db.endTransaction()
         }
+        changes.update { it + 1 }
+    }
+
+    fun latestSleep(ring: String): SleepChartData? {
+        val date = readableDatabase.query("history", arrayOf("day"), "ring=? AND metric=?",
+            arrayOf(ring, "SLEEP"), null, null, "day DESC", "1").use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else return null
+        }
+        return read(ring, "SLEEP", date, "Sono")?.sleep?.firstOrNull()
     }
 
     fun dates(ring: String, metric: String): List<String> {

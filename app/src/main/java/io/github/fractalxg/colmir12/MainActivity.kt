@@ -15,6 +15,8 @@ import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,6 +113,11 @@ class MainActivity : ComponentActivity() {
         backgroundEnabled = snapshots.backgroundEnabled
         setContent {
             val ready = selected != null && link == null && scanner == null && !autoSync
+            val archiveRevision by RingArchive.revision.collectAsState()
+            val ringAddress = selected?.address
+            val latestSleep = remember(ringAddress, archiveRevision) {
+                ringAddress?.let { archive.latestSleep(it) }
+            }
             val groups = listOf(
                 "Medições ao vivo" to listOf(Reading.HEART, Reading.OXYGEN),
                 "Atividade e descanso" to listOf(Reading.STEPS, Reading.SLEEP),
@@ -127,7 +134,7 @@ class MainActivity : ComponentActivity() {
                             Reading.STEPS, Reading.SLEEP, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
                             Reading.HRV, Reading.STRESS -> PanelAction("Histórico salvo", selected != null) { showArchive(metric) }
                             else -> null
-                        })
+                        }, if (metric == Reading.SLEEP) latestSleep else null)
                 })
             }
             RingPanel(
@@ -169,7 +176,7 @@ class MainActivity : ComponentActivity() {
         }
         val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         val labels = dates.map { LocalDate.parse(it).format(formatter) }
-        dialog = PanelDialog.Choice(title, labels) { index ->
+        dialog = PanelDialog.Choice("Histórico salvo · $title", labels) { index ->
             dialog = archive.read(ring, metric.name, dates[index], "$title · ${labels[index]}")
         }
     }
