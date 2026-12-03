@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
             val archived = remember(ringAddress, archiveRevision) {
                 ringAddress?.let { address ->
                     listOf(Reading.SLEEP, Reading.STEPS, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
-                        Reading.HRV, Reading.STRESS).associateWith { archive.latest(address, it.name) }
+                        Reading.HRV, Reading.STRESS, Reading.BATTERY).associateWith { archive.latest(address, it.name) }
                 }.orEmpty()
             }
             val groups = listOf(
@@ -135,14 +135,21 @@ class MainActivity : ComponentActivity() {
                         when (metric) {
                             Reading.WORKOUT -> PanelAction("Ver sessões salvas", true) { showWorkouts() }
                             Reading.STEPS, Reading.SLEEP, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
-                            Reading.HRV, Reading.STRESS -> PanelAction("Histórico salvo", selected != null) { showArchive(metric) }
+                            Reading.HRV, Reading.STRESS, Reading.BATTERY -> PanelAction("Histórico salvo", selected != null) { showArchive(metric) }
                             else -> null
                         }, archived[metric]?.sleep?.firstOrNull(),
                         archived[metric]?.chart ?: readingChart(metric.name, values[metric].orEmpty()))
                 })
             }
+            val rest = PanelSection("Repouso", listOf(PanelMetric(
+                "Repouso durante o sono",
+                "Períodos classificados como sono pelo anel. Repouso acordado não pode ser determinado por esses dados.",
+                PanelAction("Ler noites registradas", ready) { runMetric(Reading.SLEEP) },
+                PanelAction("Histórico de repouso", selected != null) { showArchive(Reading.SLEEP) },
+                sleep = archived[Reading.SLEEP]?.sleep?.firstOrNull()
+            )))
             RingPanel(
-                status, values[Reading.BATTERY], selected != null, groups, ringOptions.toList(),
+                status, values[Reading.BATTERY], selected != null, groups + rest, ringOptions.toList(),
                 PanelAction("Buscar anéis", link == null && scanner == null && !autoSync) { startScan() },
                 PanelAction(if (autoSync) "Parar sincronização" else "Sincronizar agora", ready || autoSync) {
                     if (autoSync) cancelSync() else startSync()
@@ -234,7 +241,8 @@ class MainActivity : ComponentActivity() {
         String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 
     private fun historyDialog(title: String, body: String, points: Map<Int, Int> = emptyMap(), lastSlot: Int = 1) {
-        dialog = PanelDialog.History(title, body, points, lastSlot)
+        dialog = PanelDialog.History(title, body, points, lastSlot,
+            chart = if (points.isNotEmpty()) readingChart(reading.name, body) else null)
     }
 
     private fun settingsPacket(): ByteArray {

@@ -64,8 +64,11 @@ internal class RingSnapshots(private val context: Context) {
         updateRingWidgets(context)
     }
 
+    private val archive by lazy { RingArchive(context) }
+
     fun save(metric: String, text: String) {
         val now = System.currentTimeMillis()
+        if (metric == "BATTERY") address?.let { archive.saveBattery(it, now, text) }
         storage.edit().putString(metric, text).putLong("${metric}_time", now)
             .putLong("last_reading", now).apply()
         updateRingWidgets(context)

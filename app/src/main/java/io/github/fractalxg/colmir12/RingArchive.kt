@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class RingArchive(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "ring_archive.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "ring_archive.db", null, 2) {
     companion object {
         private val changes = MutableStateFlow(0L)
         val revision = changes.asStateFlow()
@@ -20,9 +20,44 @@ internal class RingArchive(context: Context) :
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE history (ring TEXT, metric TEXT, day TEXT, record TEXT NOT NULL, coverage INTEGER NOT NULL, PRIMARY KEY (ring, metric, day))")
+        createBattery(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createBattery(db)
+    }
+
+    private fun createBattery(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE battery (ring TEXT, day TEXT, time INTEGER, reading TEXT NOT NULL, PRIMARY KEY (ring, day, time))")
+    }
+
+    fun saveBattery(ring: String, time: Long, reading: String) {
+        if ((reading.substringBefore('%').trim().toIntOrNull() ?: -1) !in 0..100) return
+        val day = java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val values = ContentValues().apply {
+            put("ring", ring)
+            put("day", day.toString())
+            put("time", time)
+            put("reading", reading)
+        }
+        writableDatabase.insertWithOnConflict("battery", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        changes.update { it + 1 }
+    }
+
+    private fun batteryHistory(ring: String, date: String, title: String): PanelDialog.History? {
+        val body = readableDatabase.query("battery", arrayOf("time", "reading"), "ring=? AND day=?",
+            arrayOf(ring, date), null, null, "time DESC").use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val text = cursor.getString(1)
+                    val status = if (text.endsWith("Carregando")) "Carregando" else "Fora da carga"
+                    add("${SavedReading("", cursor.getLong(0)).timeLabel()} · ${text.substringBefore(" · ")} · $status")
+                }
+            }.joinToString("\n")
+        }
+        if (body.isBlank()) return null
+        return PanelDialog.History(title, body, emptyMap(), 1, chart = readingChart("BATTERY", body, date))
+    }
 
     fun save(ring: String?, metric: String, offset: Int, body: String, sleep: SleepChartData? = null) {
         if (ring == null || body.isBlank() || body.startsWith("Sem registros")) return
@@ -56,6 +91,7 @@ internal class RingArchive(context: Context) :
     }
 
     fun latest(ring: String, metric: String): PanelDialog.History? {
+        if (metric == "BATTERY") return dates(ring, metric).firstOrNull()?.let { batteryHistory(ring, it, "Bateria") }
         val date = readableDatabase.query("history", arrayOf("day"), "ring=? AND metric=?",
             arrayOf(ring, metric), null, null, "day DESC", "1").use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else return null
@@ -64,6 +100,9 @@ internal class RingArchive(context: Context) :
     }
 
     fun dates(ring: String, metric: String): List<String> {
+        if (metric == "BATTERY") return readableDatabase.rawQuery("SELECT DISTINCT day FROM battery WHERE ring=? ORDER BY day DESC", arrayOf(ring)).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
         return readableDatabase.query("history", arrayOf("day"), "ring=? AND metric=?", arrayOf(ring, metric),
             null, null, "day DESC").use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
@@ -71,6 +110,7 @@ internal class RingArchive(context: Context) :
     }
 
     fun read(ring: String, metric: String, date: String, title: String): PanelDialog.History? {
+        if (metric == "BATTERY") return batteryHistory(ring, date, title)
         val record = readableDatabase.query("history", arrayOf("record"), "ring=? AND metric=? AND day=?",
             arrayOf(ring, metric, date), null, null, null).use { cursor ->
             if (!cursor.moveToFirst()) return null

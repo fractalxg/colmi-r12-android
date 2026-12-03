@@ -4,7 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -25,6 +26,22 @@ private enum class SleepStage(val code: Int, val label: String, val color: Color
 internal fun SleepStageChart(night: SleepChartData) {
     val total = night.segments.sumOf { (_, minutes) -> minutes.coerceAtLeast(0) }
     if (total == 0) return
+    var selected by remember(night) { mutableStateOf<Int?>(null) }
+    val select = remember(night) { { x: Float -> selected = (x * total).toInt().coerceAtMost(total - 1) } }
+    val missing = MaterialTheme.colorScheme.error
+    val cursor = selected
+    if (cursor != null) {
+        var elapsed = 0
+        val segment = night.segments.firstOrNull { (_, minutes) ->
+            elapsed += minutes.coerceAtLeast(0)
+            cursor < elapsed
+        }
+        val stage = SleepStage.entries.find { it.code == segment?.first }
+        val start = Regex("""(\d{2}):(\d{2})""").find(night.interval)?.destructured
+        val time = start?.let { (hour, minute) -> chartClock(hour.toInt() * 60 + minute.toInt() + cursor) }
+        Text(listOfNotNull(time, stage?.label ?: "Sem medição").joinToString(" · "),
+            style = MaterialTheme.typography.labelLarge)
+    }
     val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     Text(night.interval, style = MaterialTheme.typography.titleSmall)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -35,7 +52,7 @@ internal fun SleepStageChart(night: SleepChartData) {
                 }
             }
         }
-        Canvas(Modifier.weight(1f).height(112.dp)) {
+        Canvas(Modifier.weight(1f).height(112.dp).inspectChart(select = select)) {
             val lane = size.height / SleepStage.entries.size
             for (index in SleepStage.entries.indices) {
                 val y = (index + .5f) * lane
@@ -49,8 +66,15 @@ internal fun SleepStageChart(night: SleepChartData) {
                 val row = SleepStage.entries.indexOfFirst { it.code == code }
                 if (row >= 0 && minutes > 0) {
                     drawRect(SleepStage.entries[row].color, Offset(x, lane * (row + .2f)), Size(width, lane * .6f))
+                } else if (minutes > 0) {
+                    drawLine(missing, Offset(x, size.height - 2.dp.toPx()), Offset(x + width, size.height - 2.dp.toPx()),
+                        2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
                 }
                 elapsed += minutes
+            }
+            cursor?.let {
+                val x = size.width * it / total
+                drawLine(grid.copy(alpha = .8f), Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
             }
         }
     }
