@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var lastMotion: String? = null
+    private val restDetector = RestDetector()
+    private var restStatus by mutableStateOf("Aguardando um teste de movimento.")
     private var historyResponse = StringBuilder()
     private var lastBpm: Int? = null
     private var heartStarted = false
@@ -142,11 +144,11 @@ class MainActivity : ComponentActivity() {
                 })
             }
             val rest = PanelSection("Repouso", listOf(PanelMetric(
-                "Repouso durante o sono",
-                "Períodos classificados como sono pelo anel. Repouso acordado não pode ser determinado por esses dados.",
-                PanelAction("Ler noites registradas", ready) { runMetric(Reading.SLEEP) },
-                PanelAction("Histórico de repouso", selected != null) { showArchive(Reading.SLEEP) },
-                sleep = archived[Reading.SLEEP]?.sleep?.firstOrNull()
+                "Imobilidade do anel",
+                "$restStatus\nApoie o anel e aguarde a coleta de cerca de 20 segundos. O acelerômetro detecta movimento, mesmo com o anel fora do dedo.",
+                PanelAction("Testar movimento", ready) { runMetric(Reading.MOTION) },
+                null,
+                chart = readingChart("MOTION", values[Reading.MOTION].orEmpty())
             )))
             RingPanel(
                 status, values[Reading.BATTERY], selected != null, groups + rest, ringOptions.toList(),
@@ -477,6 +479,10 @@ class MainActivity : ComponentActivity() {
         historyResponse = StringBuilder()
         lastBpm = null
         lastMotion = null
+        if (request == Reading.MOTION) {
+            restDetector.clear()
+            restStatus = "Aguardando amostras do acelerômetro…"
+        }
         heartStarted = false
         heartStopping = false
         stopScan()
@@ -538,6 +544,9 @@ class MainActivity : ComponentActivity() {
         link = null
         current?.close()
         status = message
+        if (reading == Reading.MOTION) {
+            restStatus = restDetector.status(SystemClock.elapsedRealtime())
+        }
         val displayResult = result ?: if (reading == Reading.WORKOUT) saveWorkout() else null
         if (displayResult != null && dayOffset == 0) {
             values[reading] = displayResult
@@ -618,7 +627,7 @@ class MainActivity : ComponentActivity() {
                     if ((reading == Reading.HEART || reading == Reading.WORKOUT) && !writePacket(gatt, colmiPacket(0x1E, 3))) {
                         stopHeart()
                     } else {
-                        this@MainActivity.status = if (reading == Reading.MOTION) "Mova a mão para atualizar os eixos."
+                        this@MainActivity.status = if (reading == Reading.MOTION) "Coletando amostras do acelerômetro."
                             else "Mantenha o anel firme no dedo durante a medição."
                         canStopMeasurement = true
                         showStopMeasurement = true
@@ -681,6 +690,8 @@ class MainActivity : ComponentActivity() {
             if (reading == Reading.MOTION && (characteristic == notifyId || characteristic == bigNotify)) {
                 if (!heartStopping) decodeMotion(bytes)?.let { (x, y, z) ->
                     lastMotion = "X $x  Y $y  Z $z"
+                    restDetector.add(SystemClock.elapsedRealtime(), x, y, z)
+                    restStatus = restDetector.status()
                     values[reading] = lastMotion.orEmpty()
                 }
             } else if (reading.big && characteristic == bigNotify) {

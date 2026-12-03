@@ -208,7 +208,7 @@ private fun MetricCard(metric: PanelMetric, featured: Boolean, palette: RingPale
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomEnd = 26.dp, bottomStart = 10.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(metric.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            val isSleep = metric.title == "Sono" || metric.title == "Repouso durante o sono"
+            val isSleep = metric.title == "Sono"
             if (isSleep) {
                 ActionButton(metric.action, Modifier.wrapContentWidth())
                 metric.secondary?.let { ActionButton(it, Modifier.wrapContentWidth(), primary = true) }
