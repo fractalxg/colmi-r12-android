@@ -214,7 +214,7 @@ private fun WidgetContent(data: WidgetSnapshot, layout: WidgetLayout) {
                     WidgetMetric("Pulso", data.heart, GlanceModifier.defaultWeight(), palette)
                 }
                 Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
-                    WidgetMetric("SpO₂", data.oxygen, GlanceModifier.defaultWeight(), palette)
+                    WidgetMetric("Oxigênio", data.oxygen, GlanceModifier.defaultWeight(), palette)
                     WidgetMetric("Sono", data.sleep, GlanceModifier.defaultWeight(), palette)
                 }
                 Text(data.updated, style = TextStyle(color = ColorProvider(palette.muted), fontSize = 10.sp), maxLines = 1)

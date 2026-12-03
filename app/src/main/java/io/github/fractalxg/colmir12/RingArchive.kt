@@ -44,19 +44,34 @@ internal class RingArchive(context: Context) :
         changes.update { it + 1 }
     }
 
+    fun inactivity(ring: String, now: Long = System.currentTimeMillis()): List<String> {
+        val horizon = now - 7 * 24 * 60 * 60 * 1000L
+        val times = readableDatabase.rawQuery(
+            "SELECT time FROM battery WHERE ring=? AND time>=? ORDER BY time",
+            arrayOf(ring, horizon.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+        return (times + now).zipWithNext().filter { (start, end) -> end - start >= 10 * 60_000L }
+            .asReversed().map { (start, end) ->
+                val first = SavedReading("", start)
+                val last = SavedReading("", end)
+                val until = if (end == now) "agora" else "${last.dateLabel()} ${last.timeLabel()}"
+                "${first.dateLabel()} ${first.timeLabel()} → $until · ${(end - start) / 60_000L} min sem retorno"
+            }
+    }
+
     private fun batteryHistory(ring: String, date: String, title: String): PanelDialog.History? {
         val body = readableDatabase.query("battery", arrayOf("time", "reading"), "ring=? AND day=?",
             arrayOf(ring, date), null, null, "time DESC").use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     val text = cursor.getString(1)
-                    val status = if (text.endsWith("Carregando")) "Carregando" else "Fora da carga"
+                    val status = text.substringAfter(" · ", "Estado de carga desconhecido")
                     add("${SavedReading("", cursor.getLong(0)).timeLabel()} · ${text.substringBefore(" · ")} · $status")
                 }
             }.joinToString("\n")
         }
         if (body.isBlank()) return null
-        return PanelDialog.History(title, body, emptyMap(), 1, chart = readingChart("BATTERY", body, date))
+        return PanelDialog.History(title, body, emptyMap(), 1, chart = readingChart("BATTERY", body, LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))))
     }
 
     fun save(ring: String?, metric: String, offset: Int, body: String, sleep: SleepChartData? = null) {

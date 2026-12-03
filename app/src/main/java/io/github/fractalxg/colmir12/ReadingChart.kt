@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.PathEffect
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -105,11 +104,9 @@ internal fun chartClock(minute: Int): String {
 internal fun ReadingChart(chart: ReadingChartData) {
     var selected by remember(chart) { mutableStateOf<Int?>(null) }
     val select = remember(chart) { { fraction: Float -> selected = (fraction * chart.lastPosition).roundToInt() } }
-    val missing = MaterialTheme.colorScheme.error
     val interval = chart.interval
     val cursor = selected
     val sample = cursor?.let { position -> chart.samples.minByOrNull { kotlin.math.abs(it.position - position) } }
-        ?.takeIf { interval == null || kotlin.math.abs(it.position - (cursor ?: 0)) <= interval / 2 }
     if (cursor != null) {
         val label = if (interval != null) chartClock(sample?.position ?: cursor)
             else chart.labels.getOrNull(sample?.position ?: 0).orEmpty()
@@ -117,7 +114,7 @@ internal fun ReadingChart(chart: ReadingChartData) {
             val number = if (it.low == it.high) "${it.high}" else "${it.low}–${it.high}"
             listOfNotNull("$number ${chart.unit}", it.note).joinToString(" · ")
         } ?: "Sem medição"
-        Text(listOf(label, value).filter { it.isNotBlank() }.joinToString(" · "),
+        Text(listOfNotNull(chart.caption, label, value).filter { it.isNotBlank() }.joinToString(" · "),
             style = MaterialTheme.typography.labelLarge)
     }
     val color = MaterialTheme.colorScheme.primary
@@ -141,18 +138,6 @@ internal fun ReadingChart(chart: ReadingChartData) {
             val line = inset + height * division / 2
             drawLine(grid, Offset(inset, line), Offset(inset + width, line))
         }
-        if (interval != null) {
-            val gaps = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-            var start = 0
-            for (entry in chart.samples) {
-                val end = (entry.position - interval / 2).coerceAtLeast(0)
-                if (end > start) drawLine(missing, Offset(x(start), size.height - 3.dp.toPx()),
-                    Offset(x(end), size.height - 3.dp.toPx()), 2.dp.toPx(), pathEffect = gaps)
-                start = entry.position + interval / 2
-            }
-            if (start < chart.lastPosition) drawLine(missing, Offset(x(start), size.height - 3.dp.toPx()),
-                Offset(x(chart.lastPosition), size.height - 3.dp.toPx()), 2.dp.toPx(), pathEffect = gaps)
-        }
         cursor?.let {
             val marker = x(sample?.position ?: it)
             drawLine(color, Offset(marker, 0f), Offset(marker, size.height), 1.dp.toPx())
@@ -162,7 +147,16 @@ internal fun ReadingChart(chart: ReadingChartData) {
             val horizontal = x(sample.position)
             val top = y(sample.high)
             val bottom = y(sample.low)
-            if (chart.bars && sample.low == sample.high) {
+            if (interval != null) {
+                previous?.let {
+                    drawLine(color, Offset(x(it.position), y(it.high)), Offset(horizontal, top), 1.5.dp.toPx())
+                    if (sample.low != sample.high || it.low != it.high) {
+                        drawLine(color.copy(alpha = .65f), Offset(x(it.position), y(it.low)), Offset(horizontal, bottom), 1.5.dp.toPx())
+                    }
+                }
+                drawCircle(color, 2.dp.toPx(), Offset(horizontal, top))
+                if (sample.low != sample.high) drawCircle(color, 2.dp.toPx(), Offset(horizontal, bottom))
+            } else if (chart.bars && sample.low == sample.high) {
                 val baseline = y(0)
                 val barWidth = if (chart.lastPosition <= 2) 16.dp.toPx() else (width / 96).coerceIn(1f, 8.dp.toPx())
                 drawRect(color, Offset(horizontal - barWidth / 2, minOf(top, baseline)),
@@ -178,7 +172,6 @@ internal fun ReadingChart(chart: ReadingChartData) {
             previous = sample
         }
     }
-    if (interval != null) Text("Tracejado · Sem medição", color = missing, style = MaterialTheme.typography.labelSmall)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         chart.labels.forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
     }

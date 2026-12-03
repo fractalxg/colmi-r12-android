@@ -41,15 +41,15 @@ class MainActivity : ComponentActivity() {
     private enum class Reading(val title: String, val label: String, val command: Int, val big: Boolean = false) {
         BATTERY("Bateria", "Consultar bateria", 0x03),
         HEART("Frequência cardíaca", "Medir batimentos", 0x69),
-        OXYGEN("Oxigenação", "Medir SpO₂", 0x69),
+        OXYGEN("Oxigênio no sangue", "Medir oxigênio", 0x69),
         STEPS("Atividade diária", "Consultar atividade", 0x43),
         HEART_HISTORY("Batimentos de hoje", "Ler histórico", 0x15),
-        OXYGEN_HISTORY("Histórico de SpO₂", "Ler histórico", 0x2A, true),
+        OXYGEN_HISTORY("Histórico de oxigênio no sangue", "Ler histórico", 0x2A, true),
         SLEEP("Sono", "Ler noites registradas", 0x27, true),
         STRESS("Estresse de hoje", "Ler histórico", 0x37),
-        HRV("HRV de hoje", "Ler histórico", 0x39),
+        HRV("Variação entre batimentos de hoje", "Ler histórico", 0x39),
         HR_SETTING("Batimentos automáticos", "Consultar e ajustar", 0x16),
-        OXYGEN_SETTING("SpO₂ automática", "Consultar e ajustar", 0x2C),
+        OXYGEN_SETTING("Medição automática de oxigênio", "Consultar e ajustar", 0x2C),
         STRESS_SETTING("Estresse automático", "Consultar e ajustar", 0x36),
         WORKOUT("Treinos", "Iniciar treino", 0x69),
         MOTION("Acelerômetro", "Ler movimento", 0xA1)
@@ -95,8 +95,6 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var lastMotion: String? = null
-    private val restDetector = RestDetector()
-    private var restStatus by mutableStateOf("Aguardando um teste de movimento.")
     private var historyResponse = StringBuilder()
     private var lastBpm: Int? = null
     private var heartStarted = false
@@ -140,18 +138,25 @@ class MainActivity : ComponentActivity() {
                             Reading.HRV, Reading.STRESS, Reading.BATTERY -> PanelAction("Histórico salvo", selected != null) { showArchive(metric) }
                             else -> null
                         }, archived[metric]?.sleep?.firstOrNull(),
-                        archived[metric]?.chart ?: readingChart(metric.name, values[metric].orEmpty()))
+                        archived[metric]?.chart ?: readingChart(metric.name, values[metric].orEmpty(),
+                            snapshots.read(metric.name)?.takeIf { it.text == values[metric] }?.let {
+                                "${it.dateLabel()} ${it.timeLabel()}"
+                            }))
                 })
             }
-            val rest = PanelSection("Repouso", listOf(PanelMetric(
-                "Imobilidade do anel",
-                "$restStatus\nApoie o anel e aguarde a coleta de cerca de 20 segundos. O acelerômetro detecta movimento, mesmo com o anel fora do dedo.",
-                PanelAction("Testar movimento", ready) { runMetric(Reading.MOTION) },
-                null,
-                chart = readingChart("MOTION", values[Reading.MOTION].orEmpty())
+            val inactivity = PanelSection("Inatividade", listOf(PanelMetric(
+                "Intervalos sem retorno",
+                "Veja intervalos de 10 minutos ou mais entre leituras de bateria nos últimos 7 dias. Uma lacuna também pode ocorrer quando a sincronização está pausada.",
+                PanelAction("Ver intervalos", ringAddress != null) {
+                    val entries = ringAddress?.let { archive.inactivity(it) }.orEmpty()
+                    historyDialog("Inatividade · últimos 7 dias", entries.joinToString("\n\n").ifBlank {
+                        "Nenhum intervalo detectado com as leituras disponíveis."
+                    })
+                },
+                null
             )))
             RingPanel(
-                status, values[Reading.BATTERY], selected != null, groups + rest, ringOptions.toList(),
+                status, values[Reading.BATTERY], selected != null, groups + inactivity, ringOptions.toList(),
                 PanelAction("Buscar anéis", link == null && scanner == null && !autoSync) { startScan() },
                 PanelAction(if (autoSync) "Parar sincronização" else "Sincronizar agora", ready || autoSync) {
                     if (autoSync) cancelSync() else startSync()
@@ -244,7 +249,7 @@ class MainActivity : ComponentActivity() {
 
     private fun historyDialog(title: String, body: String, points: Map<Int, Int> = emptyMap(), lastSlot: Int = 1) {
         dialog = PanelDialog.History(title, body, points, lastSlot,
-            chart = if (points.isNotEmpty()) readingChart(reading.name, body) else null)
+            chart = if (points.isNotEmpty()) readingChart(reading.name, body, LocalDate.now().minusDays(dayOffset.toLong()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))) else null)
     }
 
     private fun settingsPacket(): ByteArray {
@@ -393,11 +398,21 @@ class MainActivity : ComponentActivity() {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
 
-    private fun startScan() {
+    private fun startScan(forceBle: Boolean = false) {
         val permissions = requiredPermissions()
         if (permissions.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
             requestPermissions(permissions, 1)
             return
+        }
+        devices.clear()
+        ringOptions.clear()
+        if (!forceBle) {
+            addConnectedRings()
+            if (devices.isNotEmpty()) {
+                status = "Selecione um anel já conectado."
+                ringOptions.add(PanelAction("Buscar outros anéis", true) { startScan(forceBle = true) })
+                return
+            }
         }
         val activeScanner = adapter?.bluetoothLeScanner
         if (activeScanner == null) {
@@ -409,6 +424,7 @@ class MainActivity : ComponentActivity() {
         status = "Buscando anéis próximos…"
         addKnownRings()
                 scanner = activeScanner
+        addKnownRings()
         activeScanner.startScan(scanCallback)
         handler.postDelayed(scanTimeout, 8000)
     }
@@ -442,10 +458,15 @@ class MainActivity : ComponentActivity() {
     private fun addKnownRings() {
         if (requiredPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) return
         val radio = adapter ?: return
-        val connected = bluetooth.getConnectedDevices(BluetoothProfile.GATT)
-        connected.forEach { addRingOption(it, it.name, false, "Conectado") }
+        addConnectedRings()
         radio.bondedDevices.forEach { addRingOption(it, it.name, false, "Pareado") }
         if (scanner == null && devices.isNotEmpty()) status = "Selecione um anel conhecido."
+    }
+
+    private fun addConnectedRings() {
+        bluetooth.getConnectedDevices(BluetoothProfile.GATT).forEach {
+            addRingOption(it, it.name, false, "Conectado")
+        }
     }
 
     private fun addRingOption(device: BluetoothDevice, name: String?, hasService: Boolean, state: String?) {
@@ -479,10 +500,6 @@ class MainActivity : ComponentActivity() {
         historyResponse = StringBuilder()
         lastBpm = null
         lastMotion = null
-        if (request == Reading.MOTION) {
-            restDetector.clear()
-            restStatus = "Aguardando amostras do acelerômetro…"
-        }
         heartStarted = false
         heartStopping = false
         stopScan()
@@ -506,7 +523,12 @@ class MainActivity : ComponentActivity() {
         finishReading("Histórico atualizado.", summary)
         if (detailsRequested && visible) {
             dialog = PanelDialog.History(reading.title, detailed, emptyMap(), 1, sleepCharts.toList(),
-                if (reading == Reading.OXYGEN_HISTORY) readingChart(reading.name, detailed.substringBefore("\n\n")) else null)
+                if (reading == Reading.OXYGEN_HISTORY) readingChart(reading.name, detailed.substringBefore("\n\n"),
+                    detailed.substringBefore(" · ").takeIf { it.matches(Regex("""\d{2}/\d{2}""")) }?.let { day ->
+                        val today = LocalDate.now()
+                        val value = java.time.MonthDay.parse(day, DateTimeFormatter.ofPattern("dd/MM")).atYear(today.year)
+                        (if (value.isAfter(today)) value.minusYears(1) else value).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    }) else null)
         }
     }
 
@@ -544,9 +566,6 @@ class MainActivity : ComponentActivity() {
         link = null
         current?.close()
         status = message
-        if (reading == Reading.MOTION) {
-            restStatus = restDetector.status(SystemClock.elapsedRealtime())
-        }
         val displayResult = result ?: if (reading == Reading.WORKOUT) saveWorkout() else null
         if (displayResult != null && dayOffset == 0) {
             values[reading] = displayResult
@@ -690,8 +709,6 @@ class MainActivity : ComponentActivity() {
             if (reading == Reading.MOTION && (characteristic == notifyId || characteristic == bigNotify)) {
                 if (!heartStopping) decodeMotion(bytes)?.let { (x, y, z) ->
                     lastMotion = "X $x  Y $y  Z $z"
-                    restDetector.add(SystemClock.elapsedRealtime(), x, y, z)
-                    restStatus = restDetector.status()
                     values[reading] = lastMotion.orEmpty()
                 }
             } else if (reading.big && characteristic == bigNotify) {
@@ -803,9 +820,9 @@ class MainActivity : ComponentActivity() {
                     minute += length
                     "$time · ${names[stage] ?: "Sem classificação"} · ${duration(length)}"
                 }
-                val startDay = (if (startedYesterday) date.minusDays(1) else date).format(DateTimeFormatter.ofPattern("dd/MM"))
+                val startDay = (if (startedYesterday) date.minusDays(1) else date).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                 val chart = SleepChartData(
-                    "$startDay · ${clockLabel(night.start)} → ${dayLabel(night.daysAgo)} · ${clockLabel(night.end)}",
+                    "$startDay · ${clockLabel(night.start)} → ${date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))} · ${clockLabel(night.end)}",
                     night.segments.toList()
                 )
                 archive.save(snapshots.address, "SLEEP", night.daysAgo, timeline, chart)

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -28,7 +27,6 @@ internal fun SleepStageChart(night: SleepChartData) {
     if (total == 0) return
     var selected by remember(night) { mutableStateOf<Int?>(null) }
     val select = remember(night) { { x: Float -> selected = (x * total).toInt().coerceAtMost(total - 1) } }
-    val missing = MaterialTheme.colorScheme.error
     val cursor = selected
     if (cursor != null) {
         var elapsed = 0
@@ -38,7 +36,13 @@ internal fun SleepStageChart(night: SleepChartData) {
         }
         val stage = SleepStage.entries.find { it.code == segment?.first }
         val start = Regex("""(\d{2}):(\d{2})""").find(night.interval)?.destructured
-        val time = start?.let { (hour, minute) -> chartClock(hour.toInt() * 60 + minute.toInt() + cursor) }
+        val time = start?.let { (hour, minute) ->
+            val absolute = hour.toInt() * 60 + minute.toInt() + cursor
+            val dates = Regex("""\b(?:\d{4}-\d{2}-\d{2}|\d{2}/\d{2}(?:/\d{4})?)\b""")
+                .findAll(night.interval).map { it.value }.toList()
+            val date = if (absolute >= 1440) dates.lastOrNull() else dates.firstOrNull()
+            listOfNotNull(date, chartClock(absolute)).joinToString(" ")
+        }
         Text(listOfNotNull(time, stage?.label ?: "Sem medição").joinToString(" · "),
             style = MaterialTheme.typography.labelLarge)
     }
@@ -66,9 +70,6 @@ internal fun SleepStageChart(night: SleepChartData) {
                 val row = SleepStage.entries.indexOfFirst { it.code == code }
                 if (row >= 0 && minutes > 0) {
                     drawRect(SleepStage.entries[row].color, Offset(x, lane * (row + .2f)), Size(width, lane * .6f))
-                } else if (minutes > 0) {
-                    drawLine(missing, Offset(x, size.height - 2.dp.toPx()), Offset(x + width, size.height - 2.dp.toPx()),
-                        2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
                 }
                 elapsed += minutes
             }
