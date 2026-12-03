@@ -56,6 +56,8 @@ internal fun RingPanel(
     stop: PanelAction?,
     update: PanelAction?,
     dialog: PanelDialog?,
+    motionLab: MotionLab,
+    startMotion: PanelAction,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -65,6 +67,9 @@ internal fun RingPanel(
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var sectionTitle by rememberSaveable { mutableStateOf(sections.firstOrNull()?.title) }
     val section = sections.find { it.title == sectionTitle } ?: sections.firstOrNull()
+    LaunchedEffect(section?.title) {
+        if (section?.title != "Gestos e toque") motionLab.touchEnabled = false
+    }
     val view = LocalView.current
     DisposableEffect(palette, view) {
         val window = (context as? Activity)?.window
@@ -134,8 +139,14 @@ internal fun RingPanel(
                             }
                         }
                     }
+                    if (section.title == "Gestos e toque") item(key = "gesture-lab") {
+                        MotionLabPanel(motionLab, gestures = true, startMotion, stop)
+                    }
                     for ((index, metric) in section.metrics.withIndex()) item(key = "metric-" + metric.title) {
                         MetricCard(metric, index == 0, palette)
+                    }
+                    if (section.title == "Dispositivo") item(key = "accelerometer-live") {
+                        MotionLabPanel(motionLab, gestures = false, startMotion, stop)
                     }
                 }
             }

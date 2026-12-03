@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var lastMotion: String? = null
+    private val motionLab = MotionLab()
     private var historyResponse = StringBuilder()
     private var lastBpm: Int? = null
     private var heartStarted = false
@@ -127,7 +128,8 @@ class MainActivity : ComponentActivity() {
                 "Histórico do anel" to listOf(Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY, Reading.HRV, Reading.STRESS),
                 "Treinos" to listOf(Reading.WORKOUT),
                 "Coleta automática" to listOf(Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING),
-                "Dispositivo" to listOf(Reading.BATTERY, Reading.MOTION)
+                "Dispositivo" to listOf(Reading.BATTERY),
+                "Gestos e toque" to emptyList<Reading>()
             ).map { (title, metrics) ->
                 PanelSection(title, metrics.map { metric ->
                     PanelMetric(metric.title, values[metric] ?: "Sem leitura",
@@ -165,7 +167,8 @@ class MainActivity : ComponentActivity() {
                     startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                         android.net.Uri.parse("https://github.com/fractalxg/colmi-r12-android/releases/tag/$tag")))
                 } },
-                dialog, onDismiss = { dialog = null }
+                dialog, motionLab, PanelAction("Iniciar leitura", ready) { runMetric(Reading.MOTION) },
+                onDismiss = { dialog = null }
             )
         }
         checkRelease()
@@ -484,6 +487,7 @@ class MainActivity : ComponentActivity() {
         val suffix = state?.let { " · $it" }.orEmpty()
         ringOptions.add(PanelAction("Usar ${name ?: "anel COLMI"}$suffix", true) {
             stopScan()
+            if (snapshots.address != device.address) motionLab.reset()
             snapshots.select(device.address, name ?: "COLMI R12")
             selected = device
             showSavedReadings()
@@ -509,6 +513,7 @@ class MainActivity : ComponentActivity() {
         historyResponse = StringBuilder()
         lastBpm = null
         lastMotion = null
+        if (request == Reading.MOTION) motionLab.start()
         heartStarted = false
         heartStopping = false
         stopScan()
@@ -575,6 +580,7 @@ class MainActivity : ComponentActivity() {
         link = null
         current?.close()
         status = message
+        if (reading == Reading.MOTION && motionLab.active) motionLab.stop()
         val displayResult = result ?: if (reading == Reading.WORKOUT) saveWorkout() else null
         if (displayResult != null && dayOffset == 0) {
             values[reading] = displayResult
@@ -672,7 +678,7 @@ class MainActivity : ComponentActivity() {
                             handler.postDelayed(workoutKeepAlive, 60_000)
                         } else {
                             stopLabel = "Encerrar medição"
-                            handler.postDelayed(readTimeout, if (reading == Reading.MOTION) 20000 else 45000)
+                            handler.postDelayed(readTimeout, if (reading == Reading.MOTION) 90_000 else 45_000)
                         }
                     }
                 }
@@ -720,7 +726,7 @@ class MainActivity : ComponentActivity() {
             if (reading == Reading.MOTION && (characteristic == notifyId || characteristic == bigNotify)) {
                 if (!heartStopping) decodeMotion(bytes)?.let { (x, y, z) ->
                     lastMotion = "X $x  Y $y  Z $z"
-                    values[reading] = lastMotion.orEmpty()
+                    motionLab.sample(x, y, z, SystemClock.elapsedRealtime())
                 }
             } else if (reading.big && characteristic == bigNotify) {
                 frames.add(bytes).forEach { appendHistory(it) }
@@ -891,7 +897,11 @@ class MainActivity : ComponentActivity() {
         refreshPanel.run()
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        motionLab.capture(event) || super.dispatchKeyEvent(event)
+
     override fun onStop() {
+        motionLab.touchEnabled = false
         visible = false
         handler.removeCallbacks(refreshPanel)
         cancelSync()
@@ -899,6 +909,7 @@ class MainActivity : ComponentActivity() {
             stopScan()
         }
         stopHeart()
+        if (motionLab.active && !heartStarted) finishReading("Leitura do acelerômetro encerrada.")
         RingSyncService.setPanelVisible(false)
         super.onStop()
     }
