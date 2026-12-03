@@ -66,6 +66,7 @@ class RingSyncService : Service() {
     private var nextDue = 0L
     private val pending = ArrayDeque<Metric>()
     private var metric: Metric? = null
+    private var syncRing: String? = null
     private var bigAvailable = false
     private var writeInFlight = false
     private val steps = StepRecords()
@@ -74,7 +75,11 @@ class RingSyncService : Service() {
     private val nights = linkedMapOf<Int, SleepNight>()
     private val oxygen = linkedMapOf<Int, OxygenDay>()
     private val timeout = Runnable {
-        if (metric == null || writeInFlight) closeConnection() else nextMetric()
+        if (metric == null || writeInFlight) failConnection() else {
+            metric?.let { archive.recordSync(syncRing, it.key, null) }
+            metric = null
+            nextMetric()
+        }
     }
     private val settle = Runnable { finishBigHistory() }
     private val tick = Runnable { poll() }
@@ -135,17 +140,25 @@ class RingSyncService : Service() {
         val adapter = bluetooth.adapter ?: return
         if (!adapter.isEnabled || !BluetoothAdapter.checkBluetoothAddress(address)) return
         closeConnection()
+        syncRing = address
         pending.addAll(Metric.entries)
         bigAvailable = false
         lock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ColmiR12:sync").apply { acquire(100_000) }
         link = adapter.getRemoteDevice(address).connectGatt(this, false, callback, BluetoothDevice.TRANSPORT_LE)
-        if (link == null) closeConnection() else handler.postDelayed(timeout, 15_000)
+        if (link == null) failConnection() else handler.postDelayed(timeout, 15_000)
     }
 
     private fun schedule(delay: Long) {
         handler.postDelayed(tick, delay)
         alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, nextDue, alarmIntent)
+    }
+
+    private fun failConnection() {
+        val current = metric ?: pending.removeFirstOrNull()
+        current?.let { archive.recordSync(syncRing, it.key, null) }
+        pending.forEach { archive.recordSync(syncRing, it.key, null, "Consulta não executada · conexão indisponível") }
+        closeConnection()
     }
 
     private fun closeConnection() {
@@ -156,6 +169,7 @@ class RingSyncService : Service() {
         metric = null
         writeInFlight = false
         pending.clear()
+        syncRing = null
         previous?.close()
         lock?.let { if (it.isHeld) it.release() }
         lock = null
@@ -176,20 +190,20 @@ class RingSyncService : Service() {
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, state: Int) = onLink(gatt) {
             if (status != BluetoothGatt.GATT_SUCCESS || state == BluetoothProfile.STATE_DISCONNECTED) {
-                closeConnection()
+                failConnection()
             } else if (state == BluetoothProfile.STATE_CONNECTED && !gatt.discoverServices()) {
-                closeConnection()
+                failConnection()
             }
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) = onLink(gatt) {
             val notify = gatt.getService(uartService)?.getCharacteristic(uartNotify)
-            if (status != BluetoothGatt.GATT_SUCCESS || notify == null || !subscribe(gatt, notify)) closeConnection()
+            if (status != BluetoothGatt.GATT_SUCCESS || notify == null || !subscribe(gatt, notify)) failConnection()
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) = onLink(gatt) {
             if (descriptor.characteristic.uuid == uartNotify) {
-                if (status != BluetoothGatt.GATT_SUCCESS) closeConnection()
+                if (status != BluetoothGatt.GATT_SUCCESS) failConnection()
                 else {
                     val alternate = gatt.getService(bigService)?.getCharacteristic(bigNotify)
                     if (alternate == null || !subscribe(gatt, alternate)) nextMetric()
@@ -202,7 +216,11 @@ class RingSyncService : Service() {
 
         override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) = onLink(gatt) {
             writeInFlight = false
-            if (status != BluetoothGatt.GATT_SUCCESS || metric == null) nextMetric()
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                metric?.let { archive.recordSync(syncRing, it.key, null, "Falha ao enviar consulta") }
+                metric = null
+            }
+            if (metric == null) nextMetric()
         }
 
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
@@ -234,10 +252,13 @@ class RingSyncService : Service() {
         val gatt = link ?: return
         while (pending.isNotEmpty()) {
             val request = pending.removeFirst()
-            if (request.big && !bigAvailable) continue
+
             val characteristic = if (request.big) gatt.getService(bigService)?.getCharacteristic(bigWrite)
                 else gatt.getService(uartService)?.getCharacteristic(uartWrite)
-            if (characteristic == null) continue
+            if (characteristic == null || (request.big && !bigAvailable)) {
+                archive.recordSync(syncRing, request.key, null, "Canal de leitura indisponível")
+                continue
+            }
             metric = request
             steps.clear()
             samples = if (request == Metric.HEART) SampleHistory(6, 288) else SampleHistory(3, 48)
@@ -249,6 +270,8 @@ class RingSyncService : Service() {
                 handler.postDelayed(timeout, 10_000)
                 return
             }
+            archive.recordSync(syncRing, request.key, null, "Falha ao enviar consulta")
+            metric = null
         }
         closeConnection()
     }
@@ -364,6 +387,7 @@ class RingSyncService : Service() {
 
     private fun finish(result: String) {
         val current = metric ?: return
+        archive.recordSync(syncRing, current.key, result)
         if (current == Metric.STEPS) {
             val rows = steps.byTime().entries.joinToString("\n") { (slot, total) ->
                 "${archiveClock(slot * 15)} · ${total.steps} passos"

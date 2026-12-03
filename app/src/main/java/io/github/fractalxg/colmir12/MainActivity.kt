@@ -145,13 +145,10 @@ class MainActivity : ComponentActivity() {
                 })
             }
             val inactivity = PanelSection("Inatividade", listOf(PanelMetric(
-                "Intervalos sem retorno",
-                "Veja intervalos de 10 minutos ou mais entre leituras de bateria nos últimos 7 dias. Uma lacuna também pode ocorrer quando a sincronização está pausada.",
-                PanelAction("Ver intervalos", ringAddress != null) {
-                    val entries = ringAddress?.let { archive.inactivity(it) }.orEmpty()
-                    historyDialog("Inatividade · últimos 7 dias", entries.joinToString("\n\n").ifBlank {
-                        "Nenhum intervalo detectado com as leituras disponíveis."
-                    })
+                "Ocorrências da sincronização",
+                "Consultas sem resposta, respostas vazias e leituras com o anel carregando.",
+                PanelAction("Ver ocorrências por data", ringAddress != null) {
+                    ringAddress?.let { showInactivity(it) }
                 },
                 null
             )))
@@ -182,6 +179,18 @@ class MainActivity : ComponentActivity() {
                 if (!isDestroyed) availableRelease = release
             }
         }, "colmi-release-check").start()
+    }
+
+    private fun showInactivity(ring: String) {
+        val dates = archive.inactivityDates(ring)
+        if (dates.isEmpty()) {
+            historyDialog("Inatividade", "Nenhuma ocorrência registrada nas sincronizações desta versão.")
+            return
+        }
+        val labels = dates.map { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }
+        dialog = PanelDialog.Choice("Inatividade · selecione a data", labels) { index ->
+            historyDialog("Inatividade · ${labels[index]}", archive.inactivity(ring, dates[index]))
+        }
     }
 
     private fun showArchive(metric: Reading) {
@@ -572,9 +581,11 @@ class MainActivity : ComponentActivity() {
             if (reading != Reading.MOTION) snapshots.save(reading.name, displayResult)
         }
         if (autoSync) {
+            archive.recordSync(snapshots.address, reading.name, result)
             if (result == null) syncFailures++ else syncSuccess++
         }
         if (autoSync && reading == Reading.BATTERY && result == null) {
+            pending.forEach { archive.recordSync(snapshots.address, it.name, null, "Consulta não executada · anel sem resposta") }
             autoSync = false
             pending.clear()
         }

@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class RingArchive(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "ring_archive.db", null, 2) {
+    SQLiteOpenHelper(context.applicationContext, "ring_archive.db", null, 3) {
     companion object {
         private val changes = MutableStateFlow(0L)
         val revision = changes.asStateFlow()
@@ -21,10 +21,12 @@ internal class RingArchive(context: Context) :
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE history (ring TEXT, metric TEXT, day TEXT, record TEXT NOT NULL, coverage INTEGER NOT NULL, PRIMARY KEY (ring, metric, day))")
         createBattery(db)
+        createSyncEvents(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createBattery(db)
+        if (oldVersion < 3) createSyncEvents(db)
     }
 
     private fun createBattery(db: SQLiteDatabase) {
@@ -44,20 +46,55 @@ internal class RingArchive(context: Context) :
         changes.update { it + 1 }
     }
 
-    fun inactivity(ring: String, now: Long = System.currentTimeMillis()): List<String> {
-        val horizon = now - 7 * 24 * 60 * 60 * 1000L
-        val times = readableDatabase.rawQuery(
-            "SELECT time FROM battery WHERE ring=? AND time>=? ORDER BY time",
-            arrayOf(ring, horizon.toString())
-        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
-        return (times + now).zipWithNext().filter { (start, end) -> end - start >= 10 * 60_000L }
-            .asReversed().map { (start, end) ->
-                val first = SavedReading("", start)
-                val last = SavedReading("", end)
-                val until = if (end == now) "agora" else "${last.dateLabel()} ${last.timeLabel()}"
-                "${first.dateLabel()} ${first.timeLabel()} → $until · ${(end - start) / 60_000L} min sem retorno"
-            }
+    private fun createSyncEvents(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE sync_events (id INTEGER PRIMARY KEY, ring TEXT NOT NULL, day TEXT NOT NULL, time INTEGER NOT NULL, metric TEXT NOT NULL, outcome TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX sync_events_by_day ON sync_events(ring, day, time)")
     }
+
+    fun recordSync(ring: String?, metric: String, result: String?, reason: String? = null) {
+        if (ring == null) return
+        val outcome = reason ?: when {
+            result == null -> "Sem resposta"
+            result.isBlank() || result.startsWith("Sem registros") -> "Resposta sem dados"
+            metric == "BATTERY" && result.endsWith(" · Carregando") -> result
+            else -> return
+        }
+        val now = System.currentTimeMillis()
+        val date = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val values = ContentValues().apply {
+            put("ring", ring)
+            put("day", date.toString())
+            put("time", now)
+            put("metric", metric)
+            put("outcome", outcome)
+        }
+        writableDatabase.insertOrThrow("sync_events", null, values)
+    }
+
+    fun inactivityDates(ring: String): List<String> =
+        readableDatabase.rawQuery("SELECT DISTINCT day FROM sync_events WHERE ring=? ORDER BY day DESC",
+            arrayOf(ring)).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
+    fun inactivity(ring: String, day: String): String =
+        readableDatabase.query("sync_events", arrayOf("time", "metric", "outcome"), "ring=? AND day=?",
+            arrayOf(ring, day), null, null, "time DESC, id DESC").use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val metric = when (val key = cursor.getString(1)) {
+                        "BATTERY" -> "Bateria"
+                        "STEPS" -> "Atividade diária"
+                        "HEART_HISTORY" -> "Batimentos"
+                        "OXYGEN_HISTORY" -> "Oxigênio no sangue"
+                        "SLEEP" -> "Sono"
+                        "STRESS" -> "Estresse"
+                        "HRV" -> "Variação entre batimentos"
+                        else -> key
+                    }
+                    val time = SavedReading("", cursor.getLong(0)).timeLabel()
+                    add("$time · $metric · ${cursor.getString(2)}")
+                }
+            }.joinToString("\n")
+        }
 
     private fun batteryHistory(ring: String, date: String, title: String): PanelDialog.History? {
         val body = readableDatabase.query("battery", arrayOf("time", "reading"), "ring=? AND day=?",
