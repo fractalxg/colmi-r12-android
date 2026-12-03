@@ -19,12 +19,29 @@ internal data class AxisPoint(val x: Float, val y: Float, val z: Float) {
     fun length() = sqrt(dot(this))
 }
 
+internal data class Cadence(val intervals: Int, val elapsed: Long, val shortest: Long, val longest: Long) {
+    val average: Long get() = (elapsed + intervals / 2) / intervals
+    val hz: Double get() = intervals * 1000.0 / elapsed
+    val minStill: Long get() = (average * 5).coerceAtLeast(100)
+    val minGesture: Long get() = (average * 3).coerceAtLeast(100)
+}
+
 internal class MotionLab {
     val points = mutableStateListOf<AxisPoint>()
     var active by mutableStateOf(false)
         private set
-    var rate by mutableIntStateOf(0)
+    var cadence by mutableStateOf<Cadence?>(null)
         private set
+    var baselineInput by mutableStateOf("")
+    var gestureInput by mutableStateOf("")
+    val canCalibrate: Boolean
+        get() {
+            val reading = cadence ?: return false
+            val still = baselineInput.toLongOrNull() ?: return false
+            val gesture = gestureInput.toLongOrNull() ?: return false
+            return active && phase == Phase.IDLE && still in reading.minStill..30_000L &&
+                gesture in reading.minGesture..30_000L
+        }
     var message by mutableStateOf("Inicie o acelerômetro para calibrar.")
         private set
     var gestureCount by mutableIntStateOf(0)
@@ -36,8 +53,14 @@ internal class MotionLab {
     var touchEnabled by mutableStateOf(false)
     private var phase = Phase.IDLE
     private var since = 0L
-    private var bucketStart = 0L
-    private var bucketCount = 0
+    private var packetStart: Long? = null
+    private var lastPacket: Long? = null
+    private var intervals = 0
+    private var shortest = Long.MAX_VALUE
+    private var longest = 0L
+    private var baselineMs = 0L
+    private var gestureMs = 0L
+    private var gestureSamples = 0
     private var baselineCount = 0
     private val zero = AxisPoint(0f, 0f, 0f)
     private var baseline = zero
@@ -50,9 +73,12 @@ internal class MotionLab {
 
     fun start() {
         points.clear()
-        rate = 0
-        bucketCount = 0
-        bucketStart = 0L
+        packetStart = null
+        lastPacket = null
+        intervals = 0
+        shortest = Long.MAX_VALUE
+        longest = 0L
+        cadence = null
         active = true
         message = if (profile == null) "Aguardando amostras do anel." else "Repita o gesto calibrado para testar."
     }
@@ -67,7 +93,7 @@ internal class MotionLab {
         stop()
         profile = null
         points.clear()
-        rate = 0
+        cadence = null
         gestureCount = 0
         touchCount = 0
         touchEnabled = false
@@ -75,7 +101,10 @@ internal class MotionLab {
     }
 
     fun calibrate() {
-        if (!active || points.isEmpty()) return
+        if (!canCalibrate) return
+        baselineMs = baselineInput.toLong()
+        gestureMs = gestureInput.toLong()
+        gestureSamples = 0
         profile = null
         phase = Phase.BASELINE
         since = SystemClock.elapsedRealtime()
@@ -87,21 +116,15 @@ internal class MotionLab {
 
     fun sample(x: Int, y: Int, z: Int, now: Long) {
         if (!active) return
+        measureCadence(now)
         val value = AxisPoint(x.toFloat(), y.toFloat(), z.toFloat())
         if (points.size == 180) points.removeAt(0)
         points.add(value)
-        if (bucketStart == 0L) bucketStart = now
-        bucketCount++
-        if (now - bucketStart >= 1000) {
-            rate = (bucketCount * 1000L / (now - bucketStart)).toInt()
-            bucketStart = now
-            bucketCount = 0
-        }
         when (phase) {
             Phase.BASELINE -> {
                 baseline += value
                 baselineCount++
-                if (now - since >= 1500) {
+                if (now - since >= baselineMs) {
                     if (baselineCount < 5) {
                         phase = Phase.IDLE
                         message = "Amostras insuficientes. Tente calibrar novamente."
@@ -114,11 +137,12 @@ internal class MotionLab {
                 }
             }
             Phase.GESTURE -> {
+                gestureSamples++
                 val delta = value - baseline
                 if (delta.length() > peak.length()) peak = delta
-                if (now - since >= 3500) {
+                if (now - since >= gestureMs) {
                     phase = Phase.IDLE
-                    profile = peak.takeIf { it.length() >= 12f }
+                    profile = peak.takeIf { gestureSamples >= 3 && it.length() >= 12f }
                     armed = false
                     message = if (profile == null) "Movimento insuficiente. Tente novamente."
                         else "Gesto calibrado. Repita o movimento para testar."
@@ -139,6 +163,24 @@ internal class MotionLab {
                 }
             }
         }
+    }
+
+    private fun measureCadence(now: Long) {
+        if (cadence != null) return
+        val start = packetStart ?: now.also { packetStart = it }
+        val previous = lastPacket
+        lastPacket = now
+        if (previous == null) return
+        val gap = (now - previous).coerceAtLeast(0L)
+        intervals++
+        shortest = minOf(shortest, gap)
+        longest = maxOf(longest, gap)
+        val elapsed = now - start
+        if (elapsed < 10_000L || intervals < 3) return
+        val measured = Cadence(intervals, elapsed, shortest, longest)
+        cadence = measured
+        baselineInput = maxOf(1500L, measured.minStill).toString()
+        gestureInput = maxOf(3500L, measured.minGesture).toString()
     }
 
     fun capture(event: KeyEvent): Boolean {
@@ -180,7 +222,13 @@ internal fun MotionLabPanel(lab: MotionLab, gestures: Boolean, start: PanelActio
         }
         Text(point?.let { "X ${it.x.toInt()}  ·  Y ${it.y.toInt()}  ·  Z ${it.z.toInt()}" } ?: "Aguardando amostras XYZ",
             style = MaterialTheme.typography.titleMedium)
-        if (lab.active && lab.rate > 0) Text("${lab.rate} amostras/s recebidas")
+        val cadence = lab.cadence
+        if (cadence != null) {
+            Text("${cadence.intervals + 1} envios em ${cadence.elapsed} ms · %.2f envios/s".format(cadence.hz))
+            Text("Intervalo médio: ${cadence.average} ms · mín. ${cadence.shortest} ms · máx. ${cadence.longest} ms")
+        } else if (lab.active) {
+            Text("Medindo os envios por pelo menos 10 segundos…")
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MotionPlane.entries.forEach { option ->
                 FilterChip(selected = plane == option, onClick = { plane = option }, label = { Text(option.name) })
@@ -208,7 +256,16 @@ internal fun MotionLabPanel(lab: MotionLab, gestures: Boolean, start: PanelActio
         if (gestures) {
             Text("Calibração de gesto", style = MaterialTheme.typography.titleMedium)
             Text("Mantenha a orientação do anel durante a calibração. O teste reconhece um gesto por vez e só registra a ativação nesta tela.")
-            FilledTonalButton(onClick = lab::calibrate, enabled = lab.active && point != null) { Text("Calibrar gesto") }
+            if (cadence != null) {
+                OutlinedTextField(lab.baselineInput, { lab.baselineInput = it.filter(Char::isDigit).take(5) },
+                    label = { Text("Tempo parado (ms)") }, singleLine = true)
+                OutlinedTextField(lab.gestureInput, { lab.gestureInput = it.filter(Char::isDigit).take(5) },
+                    label = { Text("Janela do gesto (ms)") }, singleLine = true)
+                Text("Mínimos para esta taxa: ${cadence.minStill} ms parado e ${cadence.minGesture} ms para o gesto. Máximo de 30.000 ms por etapa.")
+            } else {
+                Text("A calibração fica disponível após medir a taxa de envio do anel.")
+            }
+            FilledTonalButton(onClick = lab::calibrate, enabled = lab.canCalibrate) { Text("Calibrar gesto") }
             Text(lab.message)
             Text("Gestos reconhecidos · ${lab.gestureCount}")
             HorizontalDivider()
