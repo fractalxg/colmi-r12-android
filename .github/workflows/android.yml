@@ -25,7 +25,7 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then
-            tag=v0.8.10
+            tag=v0.8.11
           fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -46,12 +46,32 @@ jobs:
         if: steps.version.outputs.published != 'true'
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
-      - name: Compilar e verificar APK
+      - name: Compilar APK de produção
         if: steps.version.outputs.published != 'true'
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+      - name: Assinar APK e verificar certificado
+        if: steps.version.outputs.published != 'true'
+        env:
+          COLMI_KEYSTORE_B64: ${{ secrets.COLMI_KEYSTORE_B64 }}
+          COLMI_STORE_PASSWORD: ${{ secrets.COLMI_STORE_PASSWORD }}
         run: |
-          gradle --no-daemon --stacktrace :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "colmi-r12-${APP_VERSION}.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "colmi-r12-${APP_VERSION}.apk"
+          set -euo pipefail
+          : "${COLMI_KEYSTORE_B64:?Configure COLMI_KEYSTORE_B64 no GitHub Actions}"
+          : "${COLMI_STORE_PASSWORD:?Configure COLMI_STORE_PASSWORD no GitHub Actions}"
+          umask 077
+          keystore="$(mktemp "$RUNNER_TEMP/colmi-signing.XXXXXX")"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$COLMI_KEYSTORE_B64" | base64 --decode > "$keystore"
+          apk="colmi-r12-${APP_VERSION}.apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/colmi-aligned.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias colmi-release \
+            --ks-pass env:COLMI_STORE_PASSWORD --out "$apk" "$RUNNER_TEMP/colmi-aligned.apk"
+          verification="$("$tools/apksigner" verify --verbose --print-certs "$apk")"
+          printf '%s\n' "$verification"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$verification")"
+          expected="e5d9f5b08ea2664e5809da86a3e308b2f32bd1d0adb04557084f404b2f2de13c"
+          [[ "$actual" == "$expected" ]] || { echo "Certificado de release inesperado." >&2; exit 1; }
       - name: Publicar no GitHub Releases
         if: steps.version.outputs.published != 'true'
         env:
