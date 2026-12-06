@@ -1,0 +1,2100 @@
+{
+  "schema": 1,
+  "sha": "73a1fbd22c234d90fc59971b70dcb45455a5b29e",
+  "subject": "Adota identidade monocromática e reutilizável na galeria",
+  "date": "2026-12-06T18:28:46-03:00",
+  "repo": "fractalxg/colmi-r12-android",
+  "files": [
+    ".github/workflows/android.yml",
+    ".github/workflows/gallery-pages.yml",
+    ".github/workflows/screenshots.yml",
+    ".gitignore",
+    "README.md",
+    "app/build.gradle.kts",
+    "app/src/debug/AndroidManifest.xml",
+    "app/src/debug/java/io/github/fractalxg/colmir12/GalleryActivity.kt",
+    "app/src/main/AndroidManifest.xml",
+    "app/src/main/java/io/github/fractalxg/colmir12/ColmiProtocol.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/MotionLab.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/ReleaseCheck.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/RingAppearance.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/RingSyncService.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/RingWidgets.kt",
+    "app/src/main/java/io/github/fractalxg/colmir12/SleepStageChart.kt",
+    "app/src/main/res/drawable-v26/ic_ring_launcher.xml",
+    "app/src/main/res/drawable/ic_appearance.xml",
+    "app/src/main/res/drawable/ic_ring_launcher.xml",
+    "app/src/main/res/drawable/ic_ring_launcher_foreground.xml",
+    "app/src/main/res/values/launcher_colors.xml",
+    "app/src/main/res/values/widget_strings.xml",
+    "app/src/main/res/xml/widget_ring_battery_info.xml",
+    "app/src/main/res/xml/widget_ring_mini_info.xml",
+    "app/src/main/res/xml/widget_ring_summary_info.xml",
+    "gallery/README.md",
+    "gallery/capture.py",
+    "gallery/emulator.sh",
+    "gallery/inventory.json",
+    "gallery/merge.py",
+    "gallery/publish.py",
+    "gallery/site-test.cjs",
+    "gallery/site/gallery.css",
+    "gallery/site/gallery.js",
+    "gallery/site/index.html",
+    "gallery/store.sh",
+    "gradle.properties",
+    "settings.gradle.kts"
+  ],
+  "inventory": {
+    "schema": 1,
+    "locale": "pt-BR",
+    "theme": "Lavanda (Ameixa no cenário escuro)",
+    "viewport": {
+      "width": 1080,
+      "height": 2400,
+      "density": 360
+    },
+    "fixture": {
+      "seed": 724,
+      "date": "2024-12-05"
+    },
+    "scope": "Não há login nem perfis. Browser, instalador e seletor do launcher pertencem ao Android e ficam fora da galeria; as permissões reais e os widgets do app são capturados.",
+    "screens": [
+      {
+        "id": "dashboard",
+        "title": "Painel e conexão",
+        "flow": "Abrir o app / Buscar anéis",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "unpaired",
+            "expect": "Nenhum anel selecionado."
+          },
+          {
+            "id": "searching",
+            "expect": "Buscando anéis próximos…"
+          },
+          {
+            "id": "found",
+            "expect": "Usar COLMI R12 · Conectado"
+          },
+          {
+            "id": "not-found",
+            "expect": "Nenhum anel encontrado."
+          },
+          {
+            "id": "scan-error",
+            "expect": "Falha ao buscar anéis"
+          },
+          {
+            "id": "syncing",
+            "expect": "Sincronizando batimentos"
+          },
+          {
+            "id": "connection-error",
+            "expect": "O anel não respondeu"
+          },
+          {
+            "id": "background",
+            "expect": "Desativar sincronização em segundo plano"
+          },
+          {
+            "id": "update",
+            "expect": "Ver atualização v9.9.0"
+          }
+        ]
+      },
+      {
+        "id": "live",
+        "title": "Frequência cardíaca",
+        "flow": "Medições ao vivo / Medir batimentos",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Medições ao vivo",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "measuring",
+            "expect": "Medindo · 68 bpm"
+          },
+          {
+            "id": "success",
+            "expect": "68 bpm"
+          }
+        ],
+        "metric": "HEART"
+      },
+      {
+        "id": "oxygen",
+        "title": "Oxigênio no sangue",
+        "flow": "Medições ao vivo / Medir oxigênio",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Medições ao vivo",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "measuring",
+            "expect": "Medindo · 98%"
+          },
+          {
+            "id": "success",
+            "expect": "98 %"
+          }
+        ],
+        "metric": "OXYGEN"
+      },
+      {
+        "id": "activity",
+        "title": "Atividade diária",
+        "flow": "Atividade e descanso / Consultar atividade",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Atividade e descanso",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "6.240 passos"
+          }
+        ],
+        "metric": "STEPS"
+      },
+      {
+        "id": "sleep",
+        "title": "Sono",
+        "flow": "Atividade e descanso / Sono",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/SleepStageChart.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
+        ],
+        "section": "Atividade e descanso",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sincronize com o anel para carregar o gráfico de sono."
+          },
+          {
+            "id": "success",
+            "expect": "Profundo"
+          }
+        ],
+        "metric": "SLEEP"
+      },
+      {
+        "id": "history",
+        "title": "Batimentos no histórico",
+        "flow": "Histórico do anel / Batimentos",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
+        ],
+        "section": "Histórico do anel",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "65 bpm"
+          }
+        ],
+        "metric": "HEART_HISTORY"
+      },
+      {
+        "id": "history-oxygen",
+        "title": "Oxigênio no histórico",
+        "flow": "Histórico do anel / Oxigênio",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Histórico do anel",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "96–99%"
+          }
+        ],
+        "metric": "OXYGEN_HISTORY"
+      },
+      {
+        "id": "history-hrv",
+        "title": "Variação entre batimentos",
+        "flow": "Histórico do anel / Variação",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Histórico do anel",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "42 ms"
+          }
+        ],
+        "metric": "HRV"
+      },
+      {
+        "id": "history-stress",
+        "title": "Estresse",
+        "flow": "Histórico do anel / Estresse",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Histórico do anel",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "31/100"
+          }
+        ],
+        "metric": "STRESS"
+      },
+      {
+        "id": "workouts",
+        "title": "Treinos",
+        "flow": "Treinos / Iniciar treino",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Treinos",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "measuring",
+            "expect": "Caminhada · 102 bpm"
+          },
+          {
+            "id": "success",
+            "expect": "24min 18s"
+          }
+        ],
+        "metric": "WORKOUT"
+      },
+      {
+        "id": "auto",
+        "title": "Coleta de batimentos",
+        "flow": "Coleta automática",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
+        ],
+        "section": "Coleta automática",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "A cada 10 min"
+          }
+        ],
+        "metric": "HR_SETTING"
+      },
+      {
+        "id": "auto-oxygen",
+        "title": "Coleta de oxigênio",
+        "flow": "Coleta automática",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
+        ],
+        "section": "Coleta automática",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "Ativada"
+          }
+        ],
+        "metric": "OXYGEN_SETTING"
+      },
+      {
+        "id": "auto-stress",
+        "title": "Coleta de estresse",
+        "flow": "Coleta automática",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
+        ],
+        "section": "Coleta automática",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "success",
+            "expect": "Desativada"
+          }
+        ],
+        "metric": "STRESS_SETTING"
+      },
+      {
+        "id": "device",
+        "title": "Bateria",
+        "flow": "Dispositivo",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "section": "Dispositivo",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem leitura"
+          },
+          {
+            "id": "charging",
+            "expect": "Carregando"
+          },
+          {
+            "id": "success",
+            "expect": "Fora da carga"
+          }
+        ],
+        "metric": "BATTERY"
+      },
+      {
+        "id": "accelerometer",
+        "title": "Acelerômetro",
+        "flow": "Dispositivo / Iniciar leitura",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MotionLab.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
+        ],
+        "section": "Dispositivo",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Aguardando amostras XYZ"
+          },
+          {
+            "id": "live",
+            "expect": "envios em"
+          }
+        ],
+        "metric": "MOTION"
+      },
+      {
+        "id": "gestures",
+        "title": "Gestos, calibração e toque",
+        "flow": "Gestos e toque / Calibrar gesto / Ouvir toque",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MotionLab.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
+        ],
+        "section": "Gestos e toque",
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Calibração de gesto"
+          },
+          {
+            "id": "live",
+            "expect": "envios em"
+          },
+          {
+            "id": "calibrating",
+            "expect": "Mantenha o anel parado"
+          },
+          {
+            "id": "recognized",
+            "expect": "Gesto reconhecido no app."
+          },
+          {
+            "id": "touch",
+            "expect": "MEDIA_NEXT"
+          }
+        ]
+      },
+      {
+        "id": "inactivity",
+        "title": "Inatividade",
+        "flow": "Inatividade / Ver ocorrências",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+        ],
+        "section": "Inatividade",
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Ocorrências da sincronização"
+          }
+        ]
+      },
+      {
+        "id": "appearance",
+        "title": "Aparência",
+        "flow": "Painel / Engrenagem",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingAppearance.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "light",
+            "expect": "Paleta do app e dos widgets"
+          },
+          {
+            "id": "dark",
+            "expect": "Ameixa escura"
+          }
+        ]
+      },
+      {
+        "id": "permission-bluetooth",
+        "title": "Permissão Bluetooth",
+        "flow": "Buscar anéis / Permissão do Android",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "prompt",
+            "expect": "permission_allow_button"
+          }
+        ]
+      },
+      {
+        "id": "permission-notifications",
+        "title": "Permissão de notificações",
+        "flow": "Sincronizar em segundo plano / Permissão do Android",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingSyncService.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "prompt",
+            "expect": "permission_allow_button"
+          }
+        ]
+      },
+      {
+        "id": "sync-notification",
+        "title": "Notificação da sincronização",
+        "flow": "Sincronização em segundo plano / Painel de notificações do Android",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingSyncService.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Sincronização do COLMI R12"
+          }
+        ]
+      },
+      {
+        "id": "query-day",
+        "title": "Dia da consulta",
+        "flow": "Consultar atividade ou histórico",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Dia da consulta"
+          }
+        ]
+      },
+      {
+        "id": "archive-picker",
+        "title": "Data do histórico salvo",
+        "flow": "Histórico salvo",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Histórico salvo · Bateria"
+          }
+        ]
+      },
+      {
+        "id": "archive-empty",
+        "title": "Histórico salvo vazio",
+        "flow": "Histórico salvo",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Nenhum registro salvo"
+          }
+        ]
+      },
+      {
+        "id": "activity-detail",
+        "title": "Detalhe da atividade",
+        "flow": "Atividade / Selecionar dia",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem registros nesse dia"
+          },
+          {
+            "id": "success",
+            "expect": "Atividade · 05/12/2024"
+          }
+        ]
+      },
+      {
+        "id": "sleep-detail",
+        "title": "Detalhe do sono",
+        "flow": "Sono / Ler noites registradas",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/SleepStageChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "23:01 · Leve"
+          }
+        ]
+      },
+      {
+        "id": "heart-detail",
+        "title": "Detalhe dos batimentos",
+        "flow": "Batimentos / Ler histórico",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem registros nesse dia"
+          },
+          {
+            "id": "success",
+            "expect": "Batimentos · 05/12/2024"
+          }
+        ]
+      },
+      {
+        "id": "oxygen-detail",
+        "title": "Detalhe de oxigênio",
+        "flow": "Oxigênio / Ler histórico",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem registros armazenados"
+          },
+          {
+            "id": "success",
+            "expect": "Histórico de oxigênio no sangue"
+          }
+        ]
+      },
+      {
+        "id": "stress-detail",
+        "title": "Detalhe de estresse",
+        "flow": "Estresse / Ler histórico",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem registros nesse dia"
+          },
+          {
+            "id": "success",
+            "expect": "Estresse · 05/12/2024"
+          }
+        ]
+      },
+      {
+        "id": "hrv-detail",
+        "title": "Detalhe da variação entre batimentos",
+        "flow": "Variação / Ler histórico",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Sem registros nesse dia"
+          },
+          {
+            "id": "success",
+            "expect": "Variação entre batimentos · 05/12/2024"
+          }
+        ]
+      },
+      {
+        "id": "battery-detail",
+        "title": "Histórico de bateria",
+        "flow": "Bateria / Histórico salvo / Data",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Bateria · 05/12/2024"
+          }
+        ]
+      },
+      {
+        "id": "inactivity-picker",
+        "title": "Data das ocorrências",
+        "flow": "Inatividade / Ver ocorrências",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Inatividade · selecione a data"
+          }
+        ]
+      },
+      {
+        "id": "inactivity-detail",
+        "title": "Ocorrências do dia",
+        "flow": "Inatividade / Selecionar data",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Nenhuma ocorrência registrada"
+          },
+          {
+            "id": "success",
+            "expect": "Resposta sem dados"
+          }
+        ]
+      },
+      {
+        "id": "workout-mode",
+        "title": "Modalidade",
+        "flow": "Treinos / Iniciar treino",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Modalidade do treino"
+          }
+        ]
+      },
+      {
+        "id": "workout-picker",
+        "title": "Sessões salvas",
+        "flow": "Treinos / Ver sessões salvas",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Inicie um treino"
+          },
+          {
+            "id": "success",
+            "expect": "Caminhada · 24min 18s"
+          }
+        ]
+      },
+      {
+        "id": "workout-detail",
+        "title": "Detalhe da sessão",
+        "flow": "Sessões salvas / Selecionar treino",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "BPM médio 102"
+          }
+        ]
+      },
+      {
+        "id": "settings-heart",
+        "title": "Configuração automática de batimentos",
+        "flow": "Coleta automática / Consultar e ajustar",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Batimentos automáticos · A cada 10 min"
+          }
+        ]
+      },
+      {
+        "id": "settings-oxygen",
+        "title": "Configuração automática de oxigênio",
+        "flow": "Coleta automática / Consultar e ajustar",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Medição automática de oxigênio · Ativada"
+          }
+        ]
+      },
+      {
+        "id": "settings-stress",
+        "title": "Configuração automática de estresse",
+        "flow": "Coleta automática / Consultar e ajustar",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+          "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "success",
+            "expect": "Estresse automático · Desativada"
+          }
+        ]
+      },
+      {
+        "id": "widget-mini",
+        "title": "Widget mini",
+        "flow": "Tela inicial Android / Adicionar widget",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingWidgets.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "—"
+          },
+          {
+            "id": "success",
+            "expect": "74%"
+          }
+        ]
+      },
+      {
+        "id": "widget-battery",
+        "title": "Widget bateria",
+        "flow": "Tela inicial Android / Adicionar widget",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingWidgets.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Abra o app para sincronizar"
+          },
+          {
+            "id": "charging",
+            "expect": "Carregando"
+          },
+          {
+            "id": "success",
+            "expect": "74%"
+          }
+        ]
+      },
+      {
+        "id": "widget-summary",
+        "title": "Widget resumo",
+        "flow": "Tela inicial Android / Adicionar widget",
+        "sources": [
+          "app/src/main/java/io/github/fractalxg/colmir12/RingWidgets.kt"
+        ],
+        "scenarios": [
+          {
+            "id": "empty",
+            "expect": "Abra o app para sincronizar"
+          },
+          {
+            "id": "success",
+            "expect": "63 bpm"
+          }
+        ]
+      }
+    ]
+  },
+  "captures": [
+    {
+      "screen": "dashboard",
+      "scenario": "unpaired",
+      "image": "png/portrait/dashboard/unpaired.png",
+      "orientation": "portrait",
+      "sha256": "e4c3a70bdd289a493c8a0827fc74b29036c416a4befe749b1e074349239c9852"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "searching",
+      "image": "png/portrait/dashboard/searching.png",
+      "orientation": "portrait",
+      "sha256": "cd8bf320339821ab48a472ae252c24d9d8caf72aabcf814603cf18addf9904e9"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "found",
+      "image": "png/portrait/dashboard/found.png",
+      "orientation": "portrait",
+      "sha256": "cca3f47ca5187d32de4a3c3eff0889dc9e8fdbdc8ad3785a89160400231cf173"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "not-found",
+      "image": "png/portrait/dashboard/not-found.png",
+      "orientation": "portrait",
+      "sha256": "5fdecafeea9ee1c70e9e1a0abda5572b6ea75d4c6d54b2c33886ae2a33a207d0"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "scan-error",
+      "image": "png/portrait/dashboard/scan-error.png",
+      "orientation": "portrait",
+      "sha256": "8d099b80d9f14d2522eb700a6db4d9f1489ca5c65749de9292d513c95765cc27"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "syncing",
+      "image": "png/portrait/dashboard/syncing.png",
+      "orientation": "portrait",
+      "sha256": "1dfc791182604a1d87676cde05d54b335cb9e0b817ef4093fbbc2fe5f9c6daa7"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "connection-error",
+      "image": "png/portrait/dashboard/connection-error.png",
+      "orientation": "portrait",
+      "sha256": "b4ba244abee4c217d01347b7959768c65ac1f0aa96c75d856cbc8d3cb3423aae"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "background",
+      "image": "png/portrait/dashboard/background.png",
+      "orientation": "portrait",
+      "sha256": "a14392992eada160a5c4d320de9e90fb2039db899ec9c9a4fc38b7646c0e1494"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "update",
+      "image": "png/portrait/dashboard/update.png",
+      "orientation": "portrait",
+      "sha256": "581a684c038e0006de82baed90affc27254b887f714f3a8843356c915424495f"
+    },
+    {
+      "screen": "live",
+      "scenario": "empty",
+      "image": "png/portrait/live/empty.png",
+      "orientation": "portrait",
+      "sha256": "17dfdb202c9916a636d9c3f81d59dc6980b08500e065a5cb2355c6803e234902"
+    },
+    {
+      "screen": "live",
+      "scenario": "measuring",
+      "image": "png/portrait/live/measuring.png",
+      "orientation": "portrait",
+      "sha256": "0c9291f196c9f73f52bc139235b36d8b459f29816b6475d02ba4fe260d6a050c"
+    },
+    {
+      "screen": "live",
+      "scenario": "success",
+      "image": "png/portrait/live/success.png",
+      "orientation": "portrait",
+      "sha256": "8cee685aac363e22acf66d0e92c384e760f68cb10e904bed9859e7335fbcad2f"
+    },
+    {
+      "screen": "oxygen",
+      "scenario": "empty",
+      "image": "png/portrait/oxygen/empty.png",
+      "orientation": "portrait",
+      "sha256": "17dfdb202c9916a636d9c3f81d59dc6980b08500e065a5cb2355c6803e234902"
+    },
+    {
+      "screen": "oxygen",
+      "scenario": "measuring",
+      "image": "png/portrait/oxygen/measuring.png",
+      "orientation": "portrait",
+      "sha256": "0c9291f196c9f73f52bc139235b36d8b459f29816b6475d02ba4fe260d6a050c"
+    },
+    {
+      "screen": "oxygen",
+      "scenario": "success",
+      "image": "png/portrait/oxygen/success.png",
+      "orientation": "portrait",
+      "sha256": "8cee685aac363e22acf66d0e92c384e760f68cb10e904bed9859e7335fbcad2f"
+    },
+    {
+      "screen": "activity",
+      "scenario": "empty",
+      "image": "png/portrait/activity/empty.png",
+      "orientation": "portrait",
+      "sha256": "d977cf904e34b46d19afe330a0e2d583a6dd86fb506706851ad488b936bdec7e"
+    },
+    {
+      "screen": "activity",
+      "scenario": "success",
+      "image": "png/portrait/activity/success.png",
+      "orientation": "portrait",
+      "sha256": "05d8f9ba4087cafe6e623cc6d5ee6c6546336c8fae82c01b0de2d6ffe9305af3"
+    },
+    {
+      "screen": "sleep",
+      "scenario": "empty",
+      "image": "png/portrait/sleep/empty.png",
+      "orientation": "portrait",
+      "sha256": "d977cf904e34b46d19afe330a0e2d583a6dd86fb506706851ad488b936bdec7e"
+    },
+    {
+      "screen": "sleep",
+      "scenario": "success",
+      "image": "png/portrait/sleep/success.png",
+      "orientation": "portrait",
+      "sha256": "05d8f9ba4087cafe6e623cc6d5ee6c6546336c8fae82c01b0de2d6ffe9305af3"
+    },
+    {
+      "screen": "history",
+      "scenario": "empty",
+      "image": "png/portrait/history/empty.png",
+      "orientation": "portrait",
+      "sha256": "8e0edcf6231264bed2802c1f548b27ba2a59bf0b9c0348b81a67b9bf386d8c1b"
+    },
+    {
+      "screen": "history",
+      "scenario": "success",
+      "image": "png/portrait/history/success.png",
+      "orientation": "portrait",
+      "sha256": "00cbad657d3d3f675c16800874b4a9e7ae0d9d8d25cde589c9cf5d7c8851a982"
+    },
+    {
+      "screen": "history-oxygen",
+      "scenario": "empty",
+      "image": "png/portrait/history-oxygen/empty.png",
+      "orientation": "portrait",
+      "sha256": "8e0edcf6231264bed2802c1f548b27ba2a59bf0b9c0348b81a67b9bf386d8c1b"
+    },
+    {
+      "screen": "history-oxygen",
+      "scenario": "success",
+      "image": "png/portrait/history-oxygen/success.png",
+      "orientation": "portrait",
+      "sha256": "153c2b1e88c433f8defe5ec9764c81d00621c7546d5cdadc0969856565368fd6"
+    },
+    {
+      "screen": "history-hrv",
+      "scenario": "empty",
+      "image": "png/portrait/history-hrv/empty.png",
+      "orientation": "portrait",
+      "sha256": "8e0edcf6231264bed2802c1f548b27ba2a59bf0b9c0348b81a67b9bf386d8c1b"
+    },
+    {
+      "screen": "history-hrv",
+      "scenario": "success",
+      "image": "png/portrait/history-hrv/success.png",
+      "orientation": "portrait",
+      "sha256": "768c959f415c80a93405add6bd021b7e662e8e803ed2f19e9285cc0d3aa9c29a"
+    },
+    {
+      "screen": "history-stress",
+      "scenario": "empty",
+      "image": "png/portrait/history-stress/empty.png",
+      "orientation": "portrait",
+      "sha256": "8e0edcf6231264bed2802c1f548b27ba2a59bf0b9c0348b81a67b9bf386d8c1b"
+    },
+    {
+      "screen": "history-stress",
+      "scenario": "success",
+      "image": "png/portrait/history-stress/success.png",
+      "orientation": "portrait",
+      "sha256": "768c959f415c80a93405add6bd021b7e662e8e803ed2f19e9285cc0d3aa9c29a"
+    },
+    {
+      "screen": "workouts",
+      "scenario": "empty",
+      "image": "png/portrait/workouts/empty.png",
+      "orientation": "portrait",
+      "sha256": "444a8275ee1c2645268131238ab7b05e6a6f0eec976bbc4b954ea9675d77a02e"
+    },
+    {
+      "screen": "workouts",
+      "scenario": "measuring",
+      "image": "png/portrait/workouts/measuring.png",
+      "orientation": "portrait",
+      "sha256": "134575caa2cfc7859e2936b08f5adbb110b2bd779b558e4abdd053c3cf86c5a9"
+    },
+    {
+      "screen": "workouts",
+      "scenario": "success",
+      "image": "png/portrait/workouts/success.png",
+      "orientation": "portrait",
+      "sha256": "30e9a183a6e8e0a59bea0aecf8a04a8f84f4324ab595a1c9a32b74ca8f5f138e"
+    },
+    {
+      "screen": "auto",
+      "scenario": "empty",
+      "image": "png/portrait/auto/empty.png",
+      "orientation": "portrait",
+      "sha256": "cf185c230b68e3363bc5c1a46fe65c0dadd50815e07247e6ea3f3a41032b7e03"
+    },
+    {
+      "screen": "auto",
+      "scenario": "success",
+      "image": "png/portrait/auto/success.png",
+      "orientation": "portrait",
+      "sha256": "508ab09eb3b9a7f43d66a8935c4e8264f5ebf701470e9dc8375e8325a048c813"
+    },
+    {
+      "screen": "auto-oxygen",
+      "scenario": "empty",
+      "image": "png/portrait/auto-oxygen/empty.png",
+      "orientation": "portrait",
+      "sha256": "cf185c230b68e3363bc5c1a46fe65c0dadd50815e07247e6ea3f3a41032b7e03"
+    },
+    {
+      "screen": "auto-oxygen",
+      "scenario": "success",
+      "image": "png/portrait/auto-oxygen/success.png",
+      "orientation": "portrait",
+      "sha256": "508ab09eb3b9a7f43d66a8935c4e8264f5ebf701470e9dc8375e8325a048c813"
+    },
+    {
+      "screen": "auto-stress",
+      "scenario": "empty",
+      "image": "png/portrait/auto-stress/empty.png",
+      "orientation": "portrait",
+      "sha256": "cf185c230b68e3363bc5c1a46fe65c0dadd50815e07247e6ea3f3a41032b7e03"
+    },
+    {
+      "screen": "auto-stress",
+      "scenario": "success",
+      "image": "png/portrait/auto-stress/success.png",
+      "orientation": "portrait",
+      "sha256": "508ab09eb3b9a7f43d66a8935c4e8264f5ebf701470e9dc8375e8325a048c813"
+    },
+    {
+      "screen": "device",
+      "scenario": "empty",
+      "image": "png/portrait/device/empty.png",
+      "orientation": "portrait",
+      "sha256": "4c98d391f835a7f6db7ef3b2303aeea4bded7be420982b913968bafba6eccbd3"
+    },
+    {
+      "screen": "device",
+      "scenario": "charging",
+      "image": "png/portrait/device/charging.png",
+      "orientation": "portrait",
+      "sha256": "cdfa3beb87dc3e34c243f92279ece1eef0a541caef162eed324b6278d4f6f8d0"
+    },
+    {
+      "screen": "device",
+      "scenario": "success",
+      "image": "png/portrait/device/success.png",
+      "orientation": "portrait",
+      "sha256": "84a0b20762e608cfa86735ad08f4763c8a00d1a1d3d636fa3152dacf8665bca1"
+    },
+    {
+      "screen": "accelerometer",
+      "scenario": "empty",
+      "image": "png/portrait/accelerometer/empty.png",
+      "orientation": "portrait",
+      "sha256": "4c98d391f835a7f6db7ef3b2303aeea4bded7be420982b913968bafba6eccbd3"
+    },
+    {
+      "screen": "accelerometer",
+      "scenario": "live",
+      "image": "png/portrait/accelerometer/live.png",
+      "orientation": "portrait",
+      "sha256": "e57c4c4548207a0cb4e883f3eb95c64f383380872d13155b5874023eeb984677"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "empty",
+      "image": "png/portrait/gestures/empty.png",
+      "orientation": "portrait",
+      "sha256": "2766c6f13954fa111945167287a44d39506f4a30f3a409f90418a8d16dca06b1"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "live",
+      "image": "png/portrait/gestures/live.png",
+      "orientation": "portrait",
+      "sha256": "0a1ea00efbee9d1a8b20a180b22bd7c17da9cf041b07661670da1ea31d73e57f"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "calibrating",
+      "image": "png/portrait/gestures/calibrating.png",
+      "orientation": "portrait",
+      "sha256": "6bde11637042f9bec162c29e7c98923bdd79707ce31800d65a0f2332c0cc43f6"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "recognized",
+      "image": "png/portrait/gestures/recognized.png",
+      "orientation": "portrait",
+      "sha256": "8119c8da62dcc50de36115febf6a2eaaa73a15b6240899a3dc27127e1dba29de"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "touch",
+      "image": "png/portrait/gestures/touch.png",
+      "orientation": "portrait",
+      "sha256": "940f85265343735490005973fdb50902222cbdd3c60f9fc14f30bb357cace42a"
+    },
+    {
+      "screen": "inactivity",
+      "scenario": "success",
+      "image": "png/portrait/inactivity/success.png",
+      "orientation": "portrait",
+      "sha256": "87207a4c273627ad963f727b4837ed6de426cec0a22f3cdd6793a5f3d0b6bb5b"
+    },
+    {
+      "screen": "appearance",
+      "scenario": "light",
+      "image": "png/portrait/appearance/light.png",
+      "orientation": "portrait",
+      "sha256": "2b064b8762f057c91dd8c3e0532da5270fe2e7aab93b8b96874849c875d52259"
+    },
+    {
+      "screen": "appearance",
+      "scenario": "dark",
+      "image": "png/portrait/appearance/dark.png",
+      "orientation": "portrait",
+      "sha256": "ba17896ff33451760b59328bad8f18f44fb8cb68793d348ee23926e4e158ed34"
+    },
+    {
+      "screen": "permission-bluetooth",
+      "scenario": "prompt",
+      "image": "png/portrait/permission-bluetooth/prompt.png",
+      "orientation": "portrait",
+      "sha256": "028f26a35db69ced10cfc6294b28784100b7b4a231159b497bb32e91eafbdd93"
+    },
+    {
+      "screen": "permission-notifications",
+      "scenario": "prompt",
+      "image": "png/portrait/permission-notifications/prompt.png",
+      "orientation": "portrait",
+      "sha256": "25d192b1e105cddd9f952c01e62711c9f39108826e35641b65bc2766acbbb9df"
+    },
+    {
+      "screen": "sync-notification",
+      "scenario": "success",
+      "image": "png/portrait/sync-notification/success.png",
+      "orientation": "portrait",
+      "sha256": "887aacd39b12d88e7a7a2a75aa7883d92ad48455a25907ca94f176b4d18c4a79"
+    },
+    {
+      "screen": "query-day",
+      "scenario": "success",
+      "image": "png/portrait/query-day/success.png",
+      "orientation": "portrait",
+      "sha256": "f7397c9671b5768bf97a6e5fc883682c01761f5d10d52f965abb0932c97b6c0e"
+    },
+    {
+      "screen": "archive-picker",
+      "scenario": "success",
+      "image": "png/portrait/archive-picker/success.png",
+      "orientation": "portrait",
+      "sha256": "85e0f976a5ca0bcb1dcbcde45dbac4e9eb60427cc9c0290f3afa165ae427fd24"
+    },
+    {
+      "screen": "archive-empty",
+      "scenario": "empty",
+      "image": "png/portrait/archive-empty/empty.png",
+      "orientation": "portrait",
+      "sha256": "dc77adf7d4b1433fdbf56592e1436faa825186a85b604ddc4b102cd8b74f69d5"
+    },
+    {
+      "screen": "activity-detail",
+      "scenario": "empty",
+      "image": "png/portrait/activity-detail/empty.png",
+      "orientation": "portrait",
+      "sha256": "d7326da2c7378b2c0a5922649da08ef5f2af4d1327a94ae0694bbfd8404ad6b8"
+    },
+    {
+      "screen": "activity-detail",
+      "scenario": "success",
+      "image": "png/portrait/activity-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "8578dcc6417eecc2ccf1519a2e1edf41d92255552e119b065be6451c7158c3f3"
+    },
+    {
+      "screen": "sleep-detail",
+      "scenario": "success",
+      "image": "png/portrait/sleep-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "1aef8c943d51af6ac54e5e85b33da2bb11ee8e71097b6781483ea359bdb10c15"
+    },
+    {
+      "screen": "heart-detail",
+      "scenario": "empty",
+      "image": "png/portrait/heart-detail/empty.png",
+      "orientation": "portrait",
+      "sha256": "28a9d40b43f78758d69f60069fb027bd6c72fca9b0c039f0adaceb0b390f9663"
+    },
+    {
+      "screen": "heart-detail",
+      "scenario": "success",
+      "image": "png/portrait/heart-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "5ef5c5b4925e23997e43eb1b45f2e455728ae69ccede7e27c31e9eadfd0d0ff3"
+    },
+    {
+      "screen": "oxygen-detail",
+      "scenario": "empty",
+      "image": "png/portrait/oxygen-detail/empty.png",
+      "orientation": "portrait",
+      "sha256": "5e9e588e47673d68849b765cab305e42182bd617c75b28959d8c93f6b9a9a20d"
+    },
+    {
+      "screen": "oxygen-detail",
+      "scenario": "success",
+      "image": "png/portrait/oxygen-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "38f890c2c09c3cc6a5df1645a548690c8830c79aa44d759d9d665568005e06cc"
+    },
+    {
+      "screen": "stress-detail",
+      "scenario": "empty",
+      "image": "png/portrait/stress-detail/empty.png",
+      "orientation": "portrait",
+      "sha256": "523793dc7880e813b0f44d1f930c4bfe4caa00b4e902a43bb23d489fc12d26d7"
+    },
+    {
+      "screen": "stress-detail",
+      "scenario": "success",
+      "image": "png/portrait/stress-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "6076cb74e4ba2be3fc5bf4c8617260eafef1e4a83074a33f641bec65f52d81bc"
+    },
+    {
+      "screen": "hrv-detail",
+      "scenario": "empty",
+      "image": "png/portrait/hrv-detail/empty.png",
+      "orientation": "portrait",
+      "sha256": "3741d2668793020da10d05e3ba8b44ad5698fa2cdf75165930f018279ed534a4"
+    },
+    {
+      "screen": "hrv-detail",
+      "scenario": "success",
+      "image": "png/portrait/hrv-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "9d5a37de80e3e58192e3249c28608958980af91780bf8a1ce4b4c8ef0d7cef32"
+    },
+    {
+      "screen": "battery-detail",
+      "scenario": "success",
+      "image": "png/portrait/battery-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "d6bf835a77ce0c463c86bd59448c34cfd268ede8c9b00aa61e480b340a2e563d"
+    },
+    {
+      "screen": "inactivity-picker",
+      "scenario": "success",
+      "image": "png/portrait/inactivity-picker/success.png",
+      "orientation": "portrait",
+      "sha256": "32dbacd8f089ed062066c69aa5fed7da358653ccfc67eeb0879cd51264d6bfa5"
+    },
+    {
+      "screen": "inactivity-detail",
+      "scenario": "empty",
+      "image": "png/portrait/inactivity-detail/empty.png",
+      "orientation": "portrait",
+      "sha256": "f06eba5ec242487dd72214d0f21c45cd16715df8f9a912cd7ee3763ff41c745d"
+    },
+    {
+      "screen": "inactivity-detail",
+      "scenario": "success",
+      "image": "png/portrait/inactivity-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "bd8d1e5422ad8722612575ef3e25e0bd60c1c65d217c7d363449e6b3b5a63ba5"
+    },
+    {
+      "screen": "workout-mode",
+      "scenario": "success",
+      "image": "png/portrait/workout-mode/success.png",
+      "orientation": "portrait",
+      "sha256": "b868d8b6ef96d97d136fa1f9c6a3ed6763820e8e346fc1b6ad27fb9549996742"
+    },
+    {
+      "screen": "workout-picker",
+      "scenario": "empty",
+      "image": "png/portrait/workout-picker/empty.png",
+      "orientation": "portrait",
+      "sha256": "8835539242e51b313dfc27c74b4be6e85c9f354e9d12fb48e87f95a0d8911e72"
+    },
+    {
+      "screen": "workout-picker",
+      "scenario": "success",
+      "image": "png/portrait/workout-picker/success.png",
+      "orientation": "portrait",
+      "sha256": "cfd35089bf618687481fadc752454de739f587794569c2172517835ad30749ca"
+    },
+    {
+      "screen": "workout-detail",
+      "scenario": "success",
+      "image": "png/portrait/workout-detail/success.png",
+      "orientation": "portrait",
+      "sha256": "da26f8c1892f9b94b19028e9446e580d693008b2d7b0586d1235a67e8246f4db"
+    },
+    {
+      "screen": "settings-heart",
+      "scenario": "success",
+      "image": "png/portrait/settings-heart/success.png",
+      "orientation": "portrait",
+      "sha256": "7e0e7069e44d545b57aa2ce2100f79674f990f868a907b38b021f84ea64ee669"
+    },
+    {
+      "screen": "settings-oxygen",
+      "scenario": "success",
+      "image": "png/portrait/settings-oxygen/success.png",
+      "orientation": "portrait",
+      "sha256": "1736a7beb54d37e320d089468e20c22d52e01803244e172bcd3bab022bd8bffd"
+    },
+    {
+      "screen": "settings-stress",
+      "scenario": "success",
+      "image": "png/portrait/settings-stress/success.png",
+      "orientation": "portrait",
+      "sha256": "4eba338143e91ec8c331f67d2f43aca665a4498f9b26ffe034beb610044ba594"
+    },
+    {
+      "screen": "widget-mini",
+      "scenario": "empty",
+      "image": "png/portrait/widget-mini/empty.png",
+      "orientation": "portrait",
+      "sha256": "83f82cafc518890b5f0f6b8415624abd468237c2211dfba851bf4bbde99eaed9"
+    },
+    {
+      "screen": "widget-mini",
+      "scenario": "success",
+      "image": "png/portrait/widget-mini/success.png",
+      "orientation": "portrait",
+      "sha256": "54bcadf53f8fda70356c505e1ee8c0e333c68c475ead7db4e33b46b5937c2675"
+    },
+    {
+      "screen": "widget-battery",
+      "scenario": "empty",
+      "image": "png/portrait/widget-battery/empty.png",
+      "orientation": "portrait",
+      "sha256": "470d3f820a9b85abba60c7f5e403116f62a5de01901a770d2f2d146fdfc50ccb"
+    },
+    {
+      "screen": "widget-battery",
+      "scenario": "charging",
+      "image": "png/portrait/widget-battery/charging.png",
+      "orientation": "portrait",
+      "sha256": "3ab8bb45249e55ada980a5cff28d47cb39764fb53023fe16938077ed99779077"
+    },
+    {
+      "screen": "widget-battery",
+      "scenario": "success",
+      "image": "png/portrait/widget-battery/success.png",
+      "orientation": "portrait",
+      "sha256": "4b0f92b7e8be81fd8aef459c01c15e2e92ab9a5c62253e23362f14ce3f427370"
+    },
+    {
+      "screen": "widget-summary",
+      "scenario": "empty",
+      "image": "png/portrait/widget-summary/empty.png",
+      "orientation": "portrait",
+      "sha256": "53f62b15b63f9357946266d5d45ada9ad75afc12415b60f709e970ebfa861f04"
+    },
+    {
+      "screen": "widget-summary",
+      "scenario": "success",
+      "image": "png/portrait/widget-summary/success.png",
+      "orientation": "portrait",
+      "sha256": "813fbb58751b4760e3685cafc9ea79a4dcb05cfe20b28ec9e826be96e509e0e2"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "unpaired",
+      "image": "png/landscape/dashboard/unpaired.png",
+      "orientation": "landscape",
+      "sha256": "99d14e8f601675836343af0826adfededb66ae528b0249ec7cb5b14fea8a6610"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "searching",
+      "image": "png/landscape/dashboard/searching.png",
+      "orientation": "landscape",
+      "sha256": "4d5c4c49a82524017b17440e3d34aaf59cc2b08f90cded1e8c69a365186f1419"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "found",
+      "image": "png/landscape/dashboard/found.png",
+      "orientation": "landscape",
+      "sha256": "4f28453c91b9d4597259407112ab2bbc126ba22b3196c9dc19c49828ef36fc95"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "not-found",
+      "image": "png/landscape/dashboard/not-found.png",
+      "orientation": "landscape",
+      "sha256": "464dc4eb73da97492aea2634932439d916145f35bbc732005f14032b33614b70"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "scan-error",
+      "image": "png/landscape/dashboard/scan-error.png",
+      "orientation": "landscape",
+      "sha256": "9c55bc8a4e4d0fe4509709724908d4ae79862830b8788d6feda36646b0b9117b"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "syncing",
+      "image": "png/landscape/dashboard/syncing.png",
+      "orientation": "landscape",
+      "sha256": "5f45ab7fa2c5467dc1444f6fb58f0e4a33201f2b5a9109e217bcdc154d6d13f0"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "connection-error",
+      "image": "png/landscape/dashboard/connection-error.png",
+      "orientation": "landscape",
+      "sha256": "4df08ab2b3157aaa6788986fff2e85099811f5438473b543c88277001ee6d3e0"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "background",
+      "image": "png/landscape/dashboard/background.png",
+      "orientation": "landscape",
+      "sha256": "801ae67efd0ca920fb62dcf7081c211cacfac41afeabab57b598e8ffd4f5d9e2"
+    },
+    {
+      "screen": "dashboard",
+      "scenario": "update",
+      "image": "png/landscape/dashboard/update.png",
+      "orientation": "landscape",
+      "sha256": "ae07810a34bff607e57a713acd1d66da7762870c6df72954e22cc588f98f960d"
+    },
+    {
+      "screen": "live",
+      "scenario": "empty",
+      "image": "png/landscape/live/empty.png",
+      "orientation": "landscape",
+      "sha256": "8a8c94687fa445a6cf67beca0a3de57348d7f3f60539b82499a1f2217a24b1eb"
+    },
+    {
+      "screen": "live",
+      "scenario": "measuring",
+      "image": "png/landscape/live/measuring.png",
+      "orientation": "landscape",
+      "sha256": "80a4d7c90eea73d3e67dca09d534cd533fac4c6d4e96f394ff1792c5de44c316"
+    },
+    {
+      "screen": "live",
+      "scenario": "success",
+      "image": "png/landscape/live/success.png",
+      "orientation": "landscape",
+      "sha256": "cfec5abf8ac68386e4ad2954451f9648e14d943107a023d03938e2d1478269db"
+    },
+    {
+      "screen": "oxygen",
+      "scenario": "empty",
+      "image": "png/landscape/oxygen/empty.png",
+      "orientation": "landscape",
+      "sha256": "8a8c94687fa445a6cf67beca0a3de57348d7f3f60539b82499a1f2217a24b1eb"
+    },
+    {
+      "screen": "oxygen",
+      "scenario": "measuring",
+      "image": "png/landscape/oxygen/measuring.png",
+      "orientation": "landscape",
+      "sha256": "b2ec7adf04888d6e4c90c6185ce8959668f61cff8894f69bf8f71afbd0b385a7"
+    },
+    {
+      "screen": "oxygen",
+      "scenario": "success",
+      "image": "png/landscape/oxygen/success.png",
+      "orientation": "landscape",
+      "sha256": "8983231c23a8f785d7070381f060e9d075571107f77a77902a057b50a9ca8ac7"
+    },
+    {
+      "screen": "activity",
+      "scenario": "empty",
+      "image": "png/landscape/activity/empty.png",
+      "orientation": "landscape",
+      "sha256": "cc8802402c3908f27c37d38b91efb650d489bd0091008724d1b00b9d6c8fa857"
+    },
+    {
+      "screen": "activity",
+      "scenario": "success",
+      "image": "png/landscape/activity/success.png",
+      "orientation": "landscape",
+      "sha256": "66a6c55578aed2355c3e0570636d61ec1fc3e2816dd5f12be1165db6017800a8"
+    },
+    {
+      "screen": "sleep",
+      "scenario": "empty",
+      "image": "png/landscape/sleep/empty.png",
+      "orientation": "landscape",
+      "sha256": "20a288177f2770dc10e7822e06717593af29c81290e0704f3939e4dda8efd50f"
+    },
+    {
+      "screen": "sleep",
+      "scenario": "success",
+      "image": "png/landscape/sleep/success.png",
+      "orientation": "landscape",
+      "sha256": "bc556a44a246265fb9792c46a5d5a3b9e95e14babcee05638b5059cfd1ba59f1"
+    },
+    {
+      "screen": "history",
+      "scenario": "empty",
+      "image": "png/landscape/history/empty.png",
+      "orientation": "landscape",
+      "sha256": "2985c527ea1debf2003c36e583c74787488d438faebb348b0bb8a23a0e7531d9"
+    },
+    {
+      "screen": "history",
+      "scenario": "success",
+      "image": "png/landscape/history/success.png",
+      "orientation": "landscape",
+      "sha256": "367d2d914287b7fffe9be1b96de5088793ff39778eb84af6bfc7b22539d73ac9"
+    },
+    {
+      "screen": "history-oxygen",
+      "scenario": "empty",
+      "image": "png/landscape/history-oxygen/empty.png",
+      "orientation": "landscape",
+      "sha256": "0bb1654f9571d1d40004ff0b2d8e55697bd56d1c10926a896eebbd46bcc5e65f"
+    },
+    {
+      "screen": "history-oxygen",
+      "scenario": "success",
+      "image": "png/landscape/history-oxygen/success.png",
+      "orientation": "landscape",
+      "sha256": "8e5b0e5114fb95d1e7c9c485c78a4e73c0462436dbec7a75696fa820715021fa"
+    },
+    {
+      "screen": "history-hrv",
+      "scenario": "empty",
+      "image": "png/landscape/history-hrv/empty.png",
+      "orientation": "landscape",
+      "sha256": "5a86dffb0f1dbf4780cd730cbada31f1b66d976ab12e3ca24719e12cd2ceeafe"
+    },
+    {
+      "screen": "history-hrv",
+      "scenario": "success",
+      "image": "png/landscape/history-hrv/success.png",
+      "orientation": "landscape",
+      "sha256": "80ed772fc8a779f8b0a24c7108e9cc2f98394ad5933a8c8d43c52ed07cadec21"
+    },
+    {
+      "screen": "history-stress",
+      "scenario": "empty",
+      "image": "png/landscape/history-stress/empty.png",
+      "orientation": "landscape",
+      "sha256": "900544e1e882acd02004d290f033dd0dbc3a069550c445d69005ecd9f5a3c57c"
+    },
+    {
+      "screen": "history-stress",
+      "scenario": "success",
+      "image": "png/landscape/history-stress/success.png",
+      "orientation": "landscape",
+      "sha256": "f7fa8b51c1fb325fddb11223102a50371fcfb9f991ac6bb351d0e5ee4022cd98"
+    },
+    {
+      "screen": "workouts",
+      "scenario": "empty",
+      "image": "png/landscape/workouts/empty.png",
+      "orientation": "landscape",
+      "sha256": "9385df9f84b003dca06755f5173a2e95c85c4e9915d067a0776b7c8a5670b747"
+    },
+    {
+      "screen": "workouts",
+      "scenario": "measuring",
+      "image": "png/landscape/workouts/measuring.png",
+      "orientation": "landscape",
+      "sha256": "87a31b6964699d51031e161037289d189de4f890502a59a0bf6779a34a8f347e"
+    },
+    {
+      "screen": "workouts",
+      "scenario": "success",
+      "image": "png/landscape/workouts/success.png",
+      "orientation": "landscape",
+      "sha256": "2a778f210c7b310c6da332ab9c7a3e15e9d8e1c8e2d07d80baedf81b2e073ae0"
+    },
+    {
+      "screen": "auto",
+      "scenario": "empty",
+      "image": "png/landscape/auto/empty.png",
+      "orientation": "landscape",
+      "sha256": "a0249ff5332efad279bdaefd1a552c99a9e9e721c0d1f8be86f3a2050cc8ae67"
+    },
+    {
+      "screen": "auto",
+      "scenario": "success",
+      "image": "png/landscape/auto/success.png",
+      "orientation": "landscape",
+      "sha256": "9f3ddae7fb7d09b02e0984a3e54e3d949d1478c6f739c606978b5708d32063e0"
+    },
+    {
+      "screen": "auto-oxygen",
+      "scenario": "empty",
+      "image": "png/landscape/auto-oxygen/empty.png",
+      "orientation": "landscape",
+      "sha256": "26de43f25df837bbba698723c27afffe8fc555a0d4aa3a7bbc8286ed2b941f47"
+    },
+    {
+      "screen": "auto-oxygen",
+      "scenario": "success",
+      "image": "png/landscape/auto-oxygen/success.png",
+      "orientation": "landscape",
+      "sha256": "cc65503b81d55a468887934551c47fdfdc13de1a0ef2cc553312def98b082339"
+    },
+    {
+      "screen": "auto-stress",
+      "scenario": "empty",
+      "image": "png/landscape/auto-stress/empty.png",
+      "orientation": "landscape",
+      "sha256": "26de43f25df837bbba698723c27afffe8fc555a0d4aa3a7bbc8286ed2b941f47"
+    },
+    {
+      "screen": "auto-stress",
+      "scenario": "success",
+      "image": "png/landscape/auto-stress/success.png",
+      "orientation": "landscape",
+      "sha256": "cc65503b81d55a468887934551c47fdfdc13de1a0ef2cc553312def98b082339"
+    },
+    {
+      "screen": "device",
+      "scenario": "empty",
+      "image": "png/landscape/device/empty.png",
+      "orientation": "landscape",
+      "sha256": "de4e39535fc4af99c0857a45405a5fe5853f9205404dca57b4e9d7bbe5c39bf6"
+    },
+    {
+      "screen": "device",
+      "scenario": "charging",
+      "image": "png/landscape/device/charging.png",
+      "orientation": "landscape",
+      "sha256": "b93167d6dc6dd25447d758c198205d77ce66326bb1d4e2c64131424f8f72cec3"
+    },
+    {
+      "screen": "device",
+      "scenario": "success",
+      "image": "png/landscape/device/success.png",
+      "orientation": "landscape",
+      "sha256": "5354ab1a99229dd6f1a24164e547fb82f377a7c41fb1e24c8def6d468509324e"
+    },
+    {
+      "screen": "accelerometer",
+      "scenario": "empty",
+      "image": "png/landscape/accelerometer/empty.png",
+      "orientation": "landscape",
+      "sha256": "051b6d8f086b5c0a22dd2d9f32c1b831c1bda9f72a51328677b7bdc46ab0e550"
+    },
+    {
+      "screen": "accelerometer",
+      "scenario": "live",
+      "image": "png/landscape/accelerometer/live.png",
+      "orientation": "landscape",
+      "sha256": "1ab8666a7e82ecffbdba916b4933b41896409136a8818a409d250e757c054746"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "empty",
+      "image": "png/landscape/gestures/empty.png",
+      "orientation": "landscape",
+      "sha256": "f0048aa8b2167977881d6f8c58a7a0650d88e11c646ba6b0459713bb5571feb5"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "live",
+      "image": "png/landscape/gestures/live.png",
+      "orientation": "landscape",
+      "sha256": "0a559077b2dac383274a970377805b55fd60fe9c102cf27ae0e39b65a4f61ffe"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "calibrating",
+      "image": "png/landscape/gestures/calibrating.png",
+      "orientation": "landscape",
+      "sha256": "9cebbb6b19b68ad444e37d22a658f8c5ce99e94798fea54da223da4cb4d55c4f"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "recognized",
+      "image": "png/landscape/gestures/recognized.png",
+      "orientation": "landscape",
+      "sha256": "de6cd47038600b28191b65ba8ab99e401e4f35a0e5a8fc2769e8ac7482e0a73c"
+    },
+    {
+      "screen": "gestures",
+      "scenario": "touch",
+      "image": "png/landscape/gestures/touch.png",
+      "orientation": "landscape",
+      "sha256": "160c5f5d1d85bcc07fdd3383603a7c0fc99b90e6fafe4879b1d96107460302f2"
+    },
+    {
+      "screen": "inactivity",
+      "scenario": "success",
+      "image": "png/landscape/inactivity/success.png",
+      "orientation": "landscape",
+      "sha256": "61836efe005df9ae59ee297acbe2ab077ba48b72c25957bba8c4c176b56a40f1"
+    },
+    {
+      "screen": "appearance",
+      "scenario": "light",
+      "image": "png/landscape/appearance/light.png",
+      "orientation": "landscape",
+      "sha256": "dda75d84a175c6bf9f0fa3020d5accc1df5e49d8f5a18f13855de4e83afc046a"
+    },
+    {
+      "screen": "appearance",
+      "scenario": "dark",
+      "image": "png/landscape/appearance/dark.png",
+      "orientation": "landscape",
+      "sha256": "2bce98d18a4ac293b9378a85198e4041ed1480beaca65101d6d37d00b16635e4"
+    },
+    {
+      "screen": "permission-bluetooth",
+      "scenario": "prompt",
+      "image": "png/landscape/permission-bluetooth/prompt.png",
+      "orientation": "landscape",
+      "sha256": "dab91968b0fddca68708f10ef9c37620d96ec219f08e3e4b1eee8b9f009d9a5d"
+    },
+    {
+      "screen": "permission-notifications",
+      "scenario": "prompt",
+      "image": "png/landscape/permission-notifications/prompt.png",
+      "orientation": "landscape",
+      "sha256": "7e867ef366aa0d267ae7894bfd5bdd3e79ce49b0246600485b66bfbd980d304e"
+    },
+    {
+      "screen": "sync-notification",
+      "scenario": "success",
+      "image": "png/landscape/sync-notification/success.png",
+      "orientation": "landscape",
+      "sha256": "33c17a01f63bd11e9e5d6bbadc0134aa9ca811b97b1198ac23aadfe320e564bf"
+    },
+    {
+      "screen": "query-day",
+      "scenario": "success",
+      "image": "png/landscape/query-day/success.png",
+      "orientation": "landscape",
+      "sha256": "ab9de5ef992a82d8e1fe90e8ad67331f57ffd36060224b794b6e957ffb14f9a7"
+    },
+    {
+      "screen": "archive-picker",
+      "scenario": "success",
+      "image": "png/landscape/archive-picker/success.png",
+      "orientation": "landscape",
+      "sha256": "afeb8bbf0b97bd32c1a1825b84cfee6d9b270ca2ff40659c458208e6c425ffec"
+    },
+    {
+      "screen": "archive-empty",
+      "scenario": "empty",
+      "image": "png/landscape/archive-empty/empty.png",
+      "orientation": "landscape",
+      "sha256": "c6b4a3f2ea9bda3c55e961cecedb61259a1b69b27f758a4e6aad52c5ffd8ac61"
+    },
+    {
+      "screen": "activity-detail",
+      "scenario": "empty",
+      "image": "png/landscape/activity-detail/empty.png",
+      "orientation": "landscape",
+      "sha256": "880a1c4388e1cb471db83dcb19fb47acb383f859869f3d48da09510109fbc208"
+    },
+    {
+      "screen": "activity-detail",
+      "scenario": "success",
+      "image": "png/landscape/activity-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "70d2577049993aed38f706cf35ca0dbbff1a5f025ed486fadb63094fbf551780"
+    },
+    {
+      "screen": "sleep-detail",
+      "scenario": "success",
+      "image": "png/landscape/sleep-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "36b6cdc048d4e1e19790fcd298c93177a4b1582b6b8b6a5c1346adf033681a80"
+    },
+    {
+      "screen": "heart-detail",
+      "scenario": "empty",
+      "image": "png/landscape/heart-detail/empty.png",
+      "orientation": "landscape",
+      "sha256": "9b3185b1f09ab2fa069f9f0a03dd7de755a672901dbb286664d2c8b619fa58e4"
+    },
+    {
+      "screen": "heart-detail",
+      "scenario": "success",
+      "image": "png/landscape/heart-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "7f6f0abb4309a944b6863de187e0e2a62ac58a1e38b53e78520eee98f9875fbe"
+    },
+    {
+      "screen": "oxygen-detail",
+      "scenario": "empty",
+      "image": "png/landscape/oxygen-detail/empty.png",
+      "orientation": "landscape",
+      "sha256": "46afad9dd021cb846e151e109fd05598bcc1bfb7d5973292d1c42b87fc9edc93"
+    },
+    {
+      "screen": "oxygen-detail",
+      "scenario": "success",
+      "image": "png/landscape/oxygen-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "fd76a64812b689548b2fb1df563bd0779487a525caa2c7250497a1e02266da61"
+    },
+    {
+      "screen": "stress-detail",
+      "scenario": "empty",
+      "image": "png/landscape/stress-detail/empty.png",
+      "orientation": "landscape",
+      "sha256": "48fd40d1507762fda7826c16d16f127c4451d91582669ec8135171e30ce9d7d6"
+    },
+    {
+      "screen": "stress-detail",
+      "scenario": "success",
+      "image": "png/landscape/stress-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "182e8471e83b6e3e7b6e6da4b1b7ea9cecb86b1f57b5ff189f15adb6066b91f0"
+    },
+    {
+      "screen": "hrv-detail",
+      "scenario": "empty",
+      "image": "png/landscape/hrv-detail/empty.png",
+      "orientation": "landscape",
+      "sha256": "7df26fe56b53b7cb8f0a2f2011d57973679500aa118adb671a79f8a65778c5f8"
+    },
+    {
+      "screen": "hrv-detail",
+      "scenario": "success",
+      "image": "png/landscape/hrv-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "dec79eb063dd3dd0255a121da42b8d308302c95ae22d4e2ee10b88f92ce56d6e"
+    },
+    {
+      "screen": "battery-detail",
+      "scenario": "success",
+      "image": "png/landscape/battery-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "f5f5a4b13c723fe5dd8cad76eb8b648b4bc6dd191ce12ff456c981ea478ba112"
+    },
+    {
+      "screen": "inactivity-picker",
+      "scenario": "success",
+      "image": "png/landscape/inactivity-picker/success.png",
+      "orientation": "landscape",
+      "sha256": "c8495585af3f78cbb6a7c8459ba48cf785debf6658e99fdd834a108f4bdddf02"
+    },
+    {
+      "screen": "inactivity-detail",
+      "scenario": "empty",
+      "image": "png/landscape/inactivity-detail/empty.png",
+      "orientation": "landscape",
+      "sha256": "b491814ccd44fc03e4cfb8cbca3e5a977077b8aeafd78f61d3f159a9af7416ac"
+    },
+    {
+      "screen": "inactivity-detail",
+      "scenario": "success",
+      "image": "png/landscape/inactivity-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "99da94f87b7e79b5116a3244c79a9cd90ec56bf85378be0fe2bf4ac87b4f04d5"
+    },
+    {
+      "screen": "workout-mode",
+      "scenario": "success",
+      "image": "png/landscape/workout-mode/success.png",
+      "orientation": "landscape",
+      "sha256": "ac33177eb6b5319f778115636476f4a6daf70c1f56f6873c07904ea649b50582"
+    },
+    {
+      "screen": "workout-picker",
+      "scenario": "empty",
+      "image": "png/landscape/workout-picker/empty.png",
+      "orientation": "landscape",
+      "sha256": "a30718251d649fb3dd97a0425ce43ee29d7b4276454d2311c18542897e27ec00"
+    },
+    {
+      "screen": "workout-picker",
+      "scenario": "success",
+      "image": "png/landscape/workout-picker/success.png",
+      "orientation": "landscape",
+      "sha256": "17cb016087b980655e1b3f527be4f9c86cd5b8452c6dd462568b5d07c5914ca3"
+    },
+    {
+      "screen": "workout-detail",
+      "scenario": "success",
+      "image": "png/landscape/workout-detail/success.png",
+      "orientation": "landscape",
+      "sha256": "97acc0b2e1f2ce04ef9e8de26b98f59f66979bfad4b2e99846ae245bb30b152d"
+    },
+    {
+      "screen": "settings-heart",
+      "scenario": "success",
+      "image": "png/landscape/settings-heart/success.png",
+      "orientation": "landscape",
+      "sha256": "7d5b63d7a332ec27e3f0219f2883c6d2b198ebdf1bbb9c378a549e157b7eff1c"
+    },
+    {
+      "screen": "settings-oxygen",
+      "scenario": "success",
+      "image": "png/landscape/settings-oxygen/success.png",
+      "orientation": "landscape",
+      "sha256": "285bcc4a6fe5508401155546a910b66d9c5cac550b476f3544486cdb9e01ec7d"
+    },
+    {
+      "screen": "settings-stress",
+      "scenario": "success",
+      "image": "png/landscape/settings-stress/success.png",
+      "orientation": "landscape",
+      "sha256": "7a194ee75894d1367388f29872eb7ce646e424dab4ad50ba71426d19c4990895"
+    },
+    {
+      "screen": "widget-mini",
+      "scenario": "empty",
+      "image": "png/landscape/widget-mini/empty.png",
+      "orientation": "landscape",
+      "sha256": "e695ccc0b6b74271987cbcd2a431903144fed5599b4bd4cafb8915109d4a4e5f"
+    },
+    {
+      "screen": "widget-mini",
+      "scenario": "success",
+      "image": "png/landscape/widget-mini/success.png",
+      "orientation": "landscape",
+      "sha256": "a8df4e572912a69e9e43105475facb5091f0d727188ba292cc5c62fcafbe01ad"
+    },
+    {
+      "screen": "widget-battery",
+      "scenario": "empty",
+      "image": "png/landscape/widget-battery/empty.png",
+      "orientation": "landscape",
+      "sha256": "118c5ee098908fe39adab20a22cc19a46d64efcdd7de9303a66073ab80737ca0"
+    },
+    {
+      "screen": "widget-battery",
+      "scenario": "charging",
+      "image": "png/landscape/widget-battery/charging.png",
+      "orientation": "landscape",
+      "sha256": "9ec2db964b8f5036e5105228ed607451186220cfc3445af3d21f09a3a7899f59"
+    },
+    {
+      "screen": "widget-battery",
+      "scenario": "success",
+      "image": "png/landscape/widget-battery/success.png",
+      "orientation": "landscape",
+      "sha256": "54d9a2c754e72b5dafff5ed57119a390c0de33c2179633a5890af43ba591879d"
+    },
+    {
+      "screen": "widget-summary",
+      "scenario": "empty",
+      "image": "png/landscape/widget-summary/empty.png",
+      "orientation": "landscape",
+      "sha256": "4e41de85ee70862fb3776d08856d120eb3f7d82f60a2b9c596efe542d7821d78"
+    },
+    {
+      "screen": "widget-summary",
+      "scenario": "success",
+      "image": "png/landscape/widget-summary/success.png",
+      "orientation": "landscape",
+      "sha256": "6d2f9a8aa6b8f11f121db96e55f9c689b0a8c3ccd0a6f3749073dedf1a4d764e"
+    }
+  ]
+}

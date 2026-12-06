@@ -3,14 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Capturas · COLMI R12</title>
-<link rel="stylesheet" href="./gallery.css">
-<script src="./gallery.js" defer></script>
+<title>Galeria de telas</title>
+<link rel="stylesheet" href="./gallery.css?v=2">
+<script src="./gallery.js?v=2" defer></script>
 </head>
 <body>
 <main>
   <header>
-    <p class="brand">COLMI R12</p>
     <h1>Galeria de telas</h1>
     <div class="toolbar">
       <form id="commit-form">
@@ -31,7 +30,10 @@
     </div>
     <p id="status" role="status"></p>
   </header>
-  <section aria-label="Capturas" id="screens"></section>
+  <section aria-labelledby="screens-title">
+    <h2 id="screens-title">Capturas</h2>
+    <div id="screens"></div>
+  </section>
 </main>
 <dialog id="large-shot" aria-labelledby="image-title">
   <div class="viewer-header">

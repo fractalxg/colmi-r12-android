@@ -1,11 +1,10 @@
 "use strict";
-const repo = "fractalxg/colmi-r12-android";
 const shaPattern = /^[0-9a-f]{40}$/;
 const $ = (id) => document.getElementById(id);
 const view = {index: [], sha: null, manifest: null, orientation: "portrait", request: 0, expanded: new Set()};
 const stateNames = {
-  empty: "Vazio", success: "Com dados", light: "Lavanda", dark: "Ameixa escura", charging: "Carregando",
-  searching: "Buscando", found: "Anel encontrado", "not-found": "Nenhum anel", "scan-error": "Erro de busca",
+  empty: "Vazio", success: "Com dados", light: "Tema claro", dark: "Tema escuro", charging: "Carregando",
+  searching: "Buscando", found: "Dispositivo encontrado", "not-found": "Nenhum dispositivo", "scan-error": "Erro de busca",
   "connection-error": "Erro de conexão", background: "Segundo plano", syncing: "Sincronizando",
   unpaired: "Sem pareamento", update: "Atualização disponível", measuring: "Medição em andamento",
   live: "Leitura ao vivo", calibrating: "Calibração", recognized: "Gesto reconhecido", touch: "Toque detectado",
@@ -28,9 +27,10 @@ async function read(url) {
 
 function status(message) {
   $("status").replaceChildren(document.createTextNode(message));
-  if (view.sha) {
+  const repository = view.manifest?.repo;
+  if (view.sha && typeof repository === "string" && /^[\w.-]+\/[\w.-]+$/.test(repository)) {
     const link = node("a", " Ver commit");
-    link.href = `https://github.com/${repo}/commit/${view.sha}`;
+    link.href = `https://github.com/${repository}/commit/${view.sha}`;
     $("status").append(link);
   }
 }

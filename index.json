@@ -1,5 +1,10 @@
 [
   {
+    "sha": "73a1fbd22c234d90fc59971b70dcb45455a5b29e",
+    "subject": "Adota identidade monocromática e reutilizável na galeria",
+    "date": "2026-12-06T18:28:46-03:00"
+  },
+  {
     "sha": "405004aea34225b94d67127d8432c8e80db3e0fe",
     "subject": "Permite republicar o acervo da galeria sem renderizar as telas novamente",
     "date": "2026-12-06T18:20:59-03:00"
