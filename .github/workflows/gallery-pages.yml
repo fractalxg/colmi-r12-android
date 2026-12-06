@@ -14,6 +14,7 @@ jobs:
       group: gallery-pages
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -27,6 +28,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v5
         with:
+          ref: main
           path: source
           persist-credentials: false
       - name: Aplicar a interface do commit atual ao acervo
@@ -36,6 +38,20 @@ jobs:
         with:
           path: archive
           name: github-pages-${{ github.run_attempt }}
+      - name: Aguardar a indexação do artifact pelo GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            count="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              -f name="$ARTIFACT_NAME" --jq '[.artifacts[] | select(.expired == false)] | length')" || count=0
+            if [[ "$count" == 1 ]]; then exit 0; fi
+            sleep 5
+          done
+          echo "O artifact $ARTIFACT_NAME não foi indexado a tempo." >&2
+          exit 1
       - uses: actions/deploy-pages@v4
         id: deploy
         with:
