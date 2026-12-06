@@ -3,36 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Galeria de telas · COLMI R12</title>
+<title>Capturas · COLMI R12</title>
 <link rel="stylesheet" href="./gallery.css">
 <script src="./gallery.js" defer></script>
 </head>
 <body>
-<header>
-  <h1>Galeria de telas</h1>
-  <form id="commit-form">
-    <label for="commits">Commit publicado</label>
-    <select id="commits"><option value="">Selecione um commit</option></select>
-    <label for="sha">SHA completo</label>
-    <input id="sha" size="18" autocomplete="off" pattern="[a-fA-F0-9]{40}">
-    <button type="submit">Abrir</button>
-  </form>
-  <p id="status" role="status"></p>
-</header>
 <main>
-  <aside>
-    <h2>Arquivos do commit</h2>
-    <button id="all-files" type="button">Todas as telas</button>
-    <div id="tree"></div>
-  </aside>
-  <section aria-labelledby="screens-title">
-    <h2 id="screens-title">Capturas</h2>
-    <p id="filter"></p>
-    <div id="screens"></div>
-  </section>
+  <header>
+    <p class="brand">COLMI R12</p>
+    <h1>Galeria de telas</h1>
+    <div class="toolbar">
+      <form id="commit-form">
+        <label for="commits">Commit</label>
+        <select id="commits"><option value="">Selecione um commit</option></select>
+        <details id="sha-entry">
+          <summary>Abrir por SHA</summary>
+          <label for="sha">SHA completo</label>
+          <input id="sha" size="18" autocomplete="off" pattern="[a-fA-F0-9]{40}" required>
+          <button type="submit">Abrir</button>
+        </details>
+      </form>
+      <fieldset id="orientation">
+        <legend class="sr-only">Orientação da captura</legend>
+        <label><input type="radio" name="orientation" value="portrait" checked><span>Retrato</span></label>
+        <label><input type="radio" name="orientation" value="landscape"><span>Paisagem</span></label>
+      </fieldset>
+    </div>
+    <p id="status" role="status"></p>
+  </header>
+  <section aria-label="Capturas" id="screens"></section>
 </main>
-<dialog id="large-shot">
-  <form method="dialog"><button>Fechar</button></form>
+<dialog id="large-shot" aria-labelledby="image-title">
+  <div class="viewer-header">
+    <h2 id="image-title"></h2>
+    <form method="dialog"><button autofocus>Fechar</button></form>
+  </div>
   <img alt="">
 </dialog>
 </body>

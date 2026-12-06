@@ -76,12 +76,17 @@ def png_size(data):
 
 def validate(output, manifest):
     expected = expected_cases()
+    orientation = os.environ.get("CAPTURE_ORIENTATION", "portrait")
     actual = {(entry["screen"], entry["scenario"]): entry for entry in manifest["captures"]}
+    if any(entry["orientation"] != orientation for entry in actual.values()):
+        raise ValueError("Orientação divergente no manifesto.")
     problems = [f"Captura ausente: {screen}/{case}" for screen, case in sorted(set(expected) - set(actual))]
     if len(actual) != len(manifest["captures"]) or actual.keys() - expected.keys():
         problems.append("O manifesto tem capturas duplicadas ou desconhecidas.")
     width = INVENTORY["viewport"]["width"]
     height = INVENTORY["viewport"]["height"]
+    if orientation == "landscape":
+        width, height = height, width
     for key, entry in actual.items():
         path = output / entry["image"]
         try:
@@ -111,6 +116,16 @@ def prepare():
     adb("shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", "clock", "-e", "hhmm", "0930")
     adb("shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", "battery", "-e", "level", "100", "-e", "plugged", "false")
     adb("shell", "appwidget", "grantbind", "--package", PACKAGE)
+    orientation = os.environ.get("CAPTURE_ORIENTATION", "portrait")
+    adb("shell", "wm", "fixed-to-user-rotation", "enabled")
+    adb("shell", "wm", "user-rotation", "lock", "1" if orientation == "landscape" else "0")
+    expected = (viewport["height"], viewport["width"]) if orientation == "landscape" else (viewport["width"], viewport["height"])
+    for _ in range(12):
+        if png_size(adb("exec-out", "screencap", "-p", binary=True)) == expected:
+            break
+        time.sleep(.5)
+    else:
+        raise RuntimeError(f"O Android não entrou na orientação {orientation}.")
 
 
 def interface_text():
@@ -132,6 +147,7 @@ def handle_permission_prompt():
 
 
 def capture(screen, case, output):
+    orientation = os.environ.get("CAPTURE_ORIENTATION", "portrait")
     adb("shell", "cmd", "statusbar", "collapse")
     adb("shell", "am", "force-stop", PACKAGE)
     if screen["id"] == "sync-notification":
@@ -141,7 +157,7 @@ def capture(screen, case, output):
         raise RuntimeError(result)
     if screen["id"] == "sync-notification":
         adb("shell", "cmd", "statusbar", "expand-notifications")
-    for attempt in range(5):
+    for attempt in range(9 if orientation == "landscape" else 5):
         try:
             visible = interface_text()
         except (ET.ParseError, subprocess.SubprocessError):
@@ -149,7 +165,7 @@ def capture(screen, case, output):
         if case["expect"].casefold() in visible.casefold():
             if screen["id"].startswith("permission-") and "permissioncontroller" not in visible:
                 continue
-            image = f"png/{screen['id']}/{case['id']}.png"
+            image = f"png/{orientation}/{screen['id']}/{case['id']}.png"
             data = adb("exec-out", "screencap", "-p", binary=True)
             target = output / image
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -157,9 +173,11 @@ def capture(screen, case, output):
             if screen["id"].startswith("permission-"):
                 handle_permission_prompt()
             print(f"Capturado: {screen['id']}/{case['id']}", flush=True)
-            return {"screen": screen["id"], "scenario": case["id"], "image": image,
+            return {"screen": screen["id"], "scenario": case["id"], "image": image, "orientation": orientation,
                     "sha256": hashlib.sha256(data).hexdigest()}
-        if screen["id"] == "gestures" and case["id"] in ("calibrating", "recognized", "touch"):
+        if orientation == "landscape" and not screen["id"].startswith("permission-") and screen["id"] != "sync-notification":
+            adb("shell", "input", "swipe", "1200", "834", "1200", "375", "375")
+        elif screen["id"] == "gestures" and case["id"] in ("calibrating", "recognized", "touch"):
             adb("shell", "input", "swipe", "540", "1910", "540", "830", "400")
         time.sleep(.35)
     diagnostic = Path("gallery-diagnostics") / f"{screen['id']}--{case['id']}.png"

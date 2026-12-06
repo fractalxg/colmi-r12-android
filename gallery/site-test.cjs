@@ -5,46 +5,47 @@ const assert = require('node:assert/strict');
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    const one = 'a'.repeat(40), two = 'b'.repeat(40), pending = 'c'.repeat(40);
-    const manifests = new Map([[one, ['Painel antigo', 'src/Old.kt']], [two, ['Painel novo', 'src/New.kt']]]);
-    const json = (route, data) => route.fulfill({ json: data });
-    await page.route('**/index.json', (route) => json(route, [
-      { sha: one, subject: 'Primeiro' }, { sha: two, subject: 'Segundo' }
-    ]));
+    const modern = 'b'.repeat(40), older = 'a'.repeat(40), pending = 'c'.repeat(40);
+    await page.route('**/index.json', (route) => route.fulfill({ json: [
+      { sha: modern, subject: 'Novo' }, { sha: older, subject: 'Anterior' }
+    ] }));
     await page.route('**/commits/*/manifest.json', (route) => {
       const sha = new URL(route.request().url()).pathname.split('/').at(-2);
-      if (!manifests.has(sha)) return route.fulfill({ status: 404 });
-      const [subject, source] = manifests.get(sha);
-      return json(route, {
-        sha, subject, files: [source, 'README.md'],
-        inventory: { screens: [{ id: 'home', title: subject, flow: 'Abrir', sources: [source], scenarios: [{ id: 'success' }] }] },
-        captures: [{ screen: 'home', scenario: 'success', image: 'png/home/success.png' }]
-      });
+      if (sha === pending) return route.fulfill({ status: 404 });
+      const title = sha === modern ? 'Painel novo' : 'Painel anterior';
+      return route.fulfill({ json: { sha, subject: title, inventory: { screens: [
+        { id: 'home', title, flow: 'Abrir' }, { id: 'more', title: 'Outras telas', flow: 'Navegar' }
+      ] }, captures: [
+        { screen: 'home', scenario: 'success', image: 'png/portrait.png' },
+        { screen: 'more', scenario: 'empty', image: 'png/more.png' },
+        ...(sha === modern ? [{ screen: 'home', scenario: 'success', image: 'png/landscape.png', orientation: 'landscape' }] : [])
+      ] } });
     });
     await page.route('**/png/**', (route) => route.fulfill({ contentType: 'image/png',
       body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XjYkAAAAASUVORK5CYII=', 'base64') }));
-    await page.route('https://api.github.com/**', (route) => json(route, { tree: [{ path: 'SemCaptura.kt', type: 'blob' }] }));
     await page.goto('http://localhost:8765/');
-    await page.getByRole('heading', { name: 'Painel antigo' }).waitFor();
-    await page.locator('#commits').selectOption(two);
-    await page.getByRole('heading', { name: 'Painel novo' }).waitFor();
-    assert.equal(new URL(page.url()).searchParams.get('commit'), two);
-    assert.equal(await page.getByText('Old.kt', { exact: true }).count(), 0);
-    await page.locator('summary', { hasText: 'src/' }).click();
-    await page.getByRole('button', { name: 'New.kt' }).click();
-    assert.equal(new URL(page.url()).searchParams.get('file'), 'src/New.kt');
+    await page.getByText('Painel novo · 1').waitFor();
+    assert.equal(await page.locator('.screen[open]').count(), 1);
+    await page.getByText('Outras telas · 1').click();
+    assert.equal(await page.locator('.screen[open]').count(), 2);
+    await page.getByText('Paisagem', { exact: true }).click();
+    await page.locator('.capture img[src$="landscape.png"]').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('orientation'), 'landscape');
     await page.reload();
-    await page.getByRole('button', { name: 'New.kt' }).waitFor();
+    await page.locator('.capture img[src$="landscape.png"]').waitFor();
     await page.locator('.capture').click();
     await page.locator('dialog[open] img').waitFor();
     await page.getByRole('button', { name: 'Fechar' }).click();
-    await page.getByRole('button', { name: 'README.md' }).click();
-    await page.getByText('Este arquivo não está associado').waitFor();
+    await page.locator('#commits').selectOption(older);
+    await page.getByText('Este commit ainda não tem capturas nesta orientação.').waitFor();
+    await page.getByText('Retrato', { exact: true }).click();
+    await page.getByText('Painel anterior · 1').waitFor();
+    await page.getByText('Abrir por SHA').click();
     await page.locator('#sha').fill(pending);
     await page.getByRole('button', { name: 'Abrir', exact: true }).click();
     await page.getByText('Este commit ainda não tem capturas publicadas.').waitFor();
-    await page.getByRole('button', { name: 'SemCaptura.kt' }).waitFor();
-    console.log('Troca entre dois SHAs, filtro, link direto, ampliação e SHA sem capturas verificados.');
+    assert.equal(await page.locator('#tree').count(), 0);
+    console.log('Commits, seções recolhíveis, orientações, links, ampliação e histórico verificados.');
   } finally {
     await browser.close();
   }

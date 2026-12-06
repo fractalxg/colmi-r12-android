@@ -10,10 +10,15 @@ permissions:
 
 jobs:
   capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        orientation: [portrait, landscape]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       TZ: UTC
+      CAPTURE_ORIENTATION: ${{ matrix.orientation }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,14 +54,14 @@ jobs:
           script: bash gallery/emulator.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: capturas-${{ github.sha }}
+          name: capturas-${{ matrix.orientation }}
           path: gallery-output/
           if-no-files-found: error
       - name: Guardar diagnóstico quando faltam capturas
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostico-${{ github.sha }}
+          name: diagnostico-${{ matrix.orientation }}-${{ github.sha }}
           path: gallery-diagnostics/
           if-no-files-found: ignore
 
@@ -75,9 +80,28 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/gallery-browser/node_modules"
           node gallery/site-test.cjs
 
+  combine:
+    needs: capture
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: capturas-*
+          path: gallery-incoming
+      - name: Validar as duas orientações e combinar os manifestos
+        run: python3 gallery/merge.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capturas-${{ github.sha }}
+          path: gallery-output/
+          if-no-files-found: error
+
   store:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [capture, navigation]
+    needs: [combine, navigation]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
