@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galeria de telas · COLMI R12</title>
+<link rel="stylesheet" href="./gallery.css">
+<script src="./gallery.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Galeria de telas</h1>
+  <form id="commit-form">
+    <label for="commits">Commit publicado</label>
+    <select id="commits"><option value="">Selecione um commit</option></select>
+    <label for="sha">SHA completo</label>
+    <input id="sha" size="18" autocomplete="off" pattern="[a-fA-F0-9]{40}">
+    <button type="submit">Abrir</button>
+  </form>
+  <p id="status" role="status"></p>
+</header>
+<main>
+  <aside>
+    <h2>Arquivos do commit</h2>
+    <button id="all-files" type="button">Todas as telas</button>
+    <div id="tree"></div>
+  </aside>
+  <section aria-labelledby="screens-title">
+    <h2 id="screens-title">Capturas</h2>
+    <p id="filter"></p>
+    <div id="screens"></div>
+  </section>
+</main>
+<dialog id="large-shot">
+  <form method="dialog"><button>Fechar</button></form>
+  <img alt="">
+</dialog>
+</body>
+</html>
