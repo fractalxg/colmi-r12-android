@@ -116,6 +116,17 @@ def interface_text():
     return "\n".join(node.get(field, "") for node in root.iter("node") for field in ("text", "content-desc", "resource-id"))
 
 
+def handle_permission_prompt():
+    root = ET.fromstring(adb("shell", "cat", REMOTE_XML))
+    for element in root.iter("node"):
+        if element.get("resource-id", "").endswith(":id/permission_allow_button"):
+            left, top, right, bottom = map(int, re.findall(r"\d+", element.get("bounds", "")))
+            adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+            time.sleep(.5)
+            return
+    raise ValueError("O controle de permissão não foi encontrado para encerrar o cenário.")
+
+
 def capture(screen, case, output):
     adb("shell", "cmd", "statusbar", "collapse")
     adb("shell", "am", "force-stop", PACKAGE)
@@ -139,6 +150,8 @@ def capture(screen, case, output):
             target = output / image
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+            if screen["id"].startswith("permission-"):
+                handle_permission_prompt()
             print(f"Capturado: {screen['id']}/{case['id']}", flush=True)
             return {"screen": screen["id"], "scenario": case["id"], "image": image,
                     "sha256": hashlib.sha256(data).hexdigest()}
