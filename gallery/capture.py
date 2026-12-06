@@ -53,6 +53,10 @@ def check_inventory():
     inventoried = {screen["section"] for screen in screens if "section" in screen}
     if runtime_sections != inventoried:
         raise ValueError(f"Abas sem inventário: {runtime_sections - inventoried}. Abas removidas: {inventoried - runtime_sections}.")
+    runtime_metrics = set(re.findall(r'^    ([A-Z][A-Z_]+)\(', routes, flags=re.MULTILINE))
+    inventoried_metrics = {screen["metric"] for screen in screens if "metric" in screen}
+    if runtime_metrics != inventoried_metrics:
+        raise ValueError(f"Cartões sem inventário: {runtime_metrics - inventoried_metrics}. Cartões removidos: {inventoried_metrics - runtime_metrics}.")
     manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
     components = set(re.findall(r'android:name="\.([^"]+)"', manifest))
     expected = {"MainActivity", "RingSummaryWidget", "RingBatteryWidget", "RingMiniWidget", "RingSyncService", "RingSyncAlarm"}

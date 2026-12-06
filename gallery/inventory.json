@@ -66,7 +66,9 @@
       "flow": "Medições ao vivo / Medir batimentos",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Medições ao vivo",
       "scenarios": [
@@ -82,7 +84,8 @@
           "id": "success",
           "expect": "68 bpm"
         }
-      ]
+      ],
+      "metric": "HEART"
     },
     {
       "id": "oxygen",
@@ -90,7 +93,9 @@
       "flow": "Medições ao vivo / Medir oxigênio",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Medições ao vivo",
       "scenarios": [
@@ -106,7 +111,8 @@
           "id": "success",
           "expect": "98 %"
         }
-      ]
+      ],
+      "metric": "OXYGEN"
     },
     {
       "id": "activity",
@@ -114,7 +120,9 @@
       "flow": "Atividade e descanso / Consultar atividade",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Atividade e descanso",
       "scenarios": [
@@ -126,7 +134,8 @@
           "id": "success",
           "expect": "6.240 passos"
         }
-      ]
+      ],
+      "metric": "STEPS"
     },
     {
       "id": "sleep",
@@ -135,7 +144,8 @@
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
         "app/src/main/java/io/github/fractalxg/colmir12/SleepStageChart.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
       ],
       "section": "Atividade e descanso",
       "scenarios": [
@@ -147,7 +157,8 @@
           "id": "success",
           "expect": "Profundo"
         }
-      ]
+      ],
+      "metric": "SLEEP"
     },
     {
       "id": "history",
@@ -156,7 +167,8 @@
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
         "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
       ],
       "section": "Histórico do anel",
       "scenarios": [
@@ -168,7 +180,8 @@
           "id": "success",
           "expect": "65 bpm"
         }
-      ]
+      ],
+      "metric": "HEART_HISTORY"
     },
     {
       "id": "history-oxygen",
@@ -176,7 +189,9 @@
       "flow": "Histórico do anel / Oxigênio",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Histórico do anel",
       "scenarios": [
@@ -188,7 +203,8 @@
           "id": "success",
           "expect": "96–99%"
         }
-      ]
+      ],
+      "metric": "OXYGEN_HISTORY"
     },
     {
       "id": "history-hrv",
@@ -196,7 +212,9 @@
       "flow": "Histórico do anel / Variação",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Histórico do anel",
       "scenarios": [
@@ -208,7 +226,8 @@
           "id": "success",
           "expect": "42 ms"
         }
-      ]
+      ],
+      "metric": "HRV"
     },
     {
       "id": "history-stress",
@@ -216,7 +235,9 @@
       "flow": "Histórico do anel / Estresse",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Histórico do anel",
       "scenarios": [
@@ -228,7 +249,8 @@
           "id": "success",
           "expect": "31/100"
         }
-      ]
+      ],
+      "metric": "STRESS"
     },
     {
       "id": "workouts",
@@ -236,7 +258,9 @@
       "flow": "Treinos / Iniciar treino",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Treinos",
       "scenarios": [
@@ -252,7 +276,8 @@
           "id": "success",
           "expect": "24min 18s"
         }
-      ]
+      ],
+      "metric": "WORKOUT"
     },
     {
       "id": "auto",
@@ -260,7 +285,8 @@
       "flow": "Coleta automática",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
       ],
       "section": "Coleta automática",
       "scenarios": [
@@ -272,7 +298,8 @@
           "id": "success",
           "expect": "A cada 10 min"
         }
-      ]
+      ],
+      "metric": "HR_SETTING"
     },
     {
       "id": "auto-oxygen",
@@ -280,7 +307,8 @@
       "flow": "Coleta automática",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
       ],
       "section": "Coleta automática",
       "scenarios": [
@@ -292,7 +320,8 @@
           "id": "success",
           "expect": "Ativada"
         }
-      ]
+      ],
+      "metric": "OXYGEN_SETTING"
     },
     {
       "id": "auto-stress",
@@ -300,7 +329,8 @@
       "flow": "Coleta automática",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
       ],
       "section": "Coleta automática",
       "scenarios": [
@@ -312,7 +342,8 @@
           "id": "success",
           "expect": "Desativada"
         }
-      ]
+      ],
+      "metric": "STRESS_SETTING"
     },
     {
       "id": "device",
@@ -320,7 +351,9 @@
       "flow": "Dispositivo",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
       ],
       "section": "Dispositivo",
       "scenarios": [
@@ -336,7 +369,8 @@
           "id": "success",
           "expect": "Fora da carga"
         }
-      ]
+      ],
+      "metric": "BATTERY"
     },
     {
       "id": "accelerometer",
@@ -345,7 +379,8 @@
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/MotionLab.kt",
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
       ],
       "section": "Dispositivo",
       "scenarios": [
@@ -357,7 +392,8 @@
           "id": "live",
           "expect": "envios em"
         }
-      ]
+      ],
+      "metric": "MOTION"
     },
     {
       "id": "gestures",
@@ -366,7 +402,8 @@
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/MotionLab.kt",
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
-        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingNavigation.kt"
       ],
       "section": "Gestos e toque",
       "scenarios": [
