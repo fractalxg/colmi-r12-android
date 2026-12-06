@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/gallery-pages.yml']
+    paths: ['.github/workflows/gallery-pages.yml', 'gallery/site/**']
 
 jobs:
   deploy:
@@ -23,11 +23,18 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: screenshots-history
+          path: archive
           persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: source
+          persist-credentials: false
+      - name: Aplicar a interface do commit atual ao acervo
+        run: cp source/gallery/site/{index.html,gallery.css,gallery.js} archive/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: archive
           name: github-pages-${{ github.run_attempt }}
       - uses: actions/deploy-pages@v4
         id: deploy
