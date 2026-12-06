@@ -44,4 +44,4 @@ Outras referências do protocolo incluem [Gadgetbridge](https://gadgetbridge.org
 
 ## Galeria de telas por commit
 
-A [galeria](https://fractalxg.github.io/colmi-r12-android/) mostra as capturas e a árvore de arquivos do mesmo SHA. Consulte o [inventário versionado](gallery/inventory.json) e as [instruções de captura](gallery/README.md).
+A [galeria](https://fractalxg.github.io/colmi-r12-android/) mostra capturas por commit, agrupadas por tela, com opções de retrato e paisagem. Consulte o [inventário versionado](gallery/inventory.json) e as [instruções de captura](gallery/README.md).

@@ -2,8 +2,14 @@
 set -euo pipefail
 mkdir -p gallery-diagnostics
 trap 'adb logcat -d -s AndroidRuntime:E AppWidgetService:E GlanceAppWidget:E > gallery-diagnostics/logcat.txt || true' EXIT
-adb root
-adb wait-for-device
+for attempt in {1..5}; do
+  timeout 15 adb wait-for-device || continue
+  adb root || true
+  timeout 15 adb wait-for-device || continue
+  if [[ "$(adb shell id -u | tr -d '\r')" == 0 ]]; then break; fi
+  sleep 2
+done
+[[ "$(adb shell id -u | tr -d '\r')" == 0 ]]
 adb shell setprop persist.sys.locale pt-BR
 adb shell setprop persist.sys.timezone UTC
 adb reboot
