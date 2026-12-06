@@ -38,22 +38,6 @@ class MainActivity : ComponentActivity() {
     private val bigWrite = UUID.fromString("de5bf72a-d711-4e47-af26-65e3012a5dc7")
     private val bigNotify = UUID.fromString("de5bf729-d711-4e47-af26-65e3012a5dc7")
 
-    private enum class Reading(val title: String, val label: String, val command: Int, val big: Boolean = false) {
-        BATTERY("Bateria", "Consultar bateria", 0x03),
-        HEART("Frequência cardíaca", "Medir batimentos", 0x69),
-        OXYGEN("Oxigênio no sangue", "Medir oxigênio", 0x69),
-        STEPS("Atividade diária", "Consultar atividade", 0x43),
-        HEART_HISTORY("Batimentos de hoje", "Ler histórico", 0x15),
-        OXYGEN_HISTORY("Histórico de oxigênio no sangue", "Ler histórico", 0x2A, true),
-        SLEEP("Sono", "Ler noites registradas", 0x27, true),
-        STRESS("Estresse de hoje", "Ler histórico", 0x37),
-        HRV("Variação entre batimentos de hoje", "Ler histórico", 0x39),
-        HR_SETTING("Batimentos automáticos", "Consultar e ajustar", 0x16),
-        OXYGEN_SETTING("Medição automática de oxigênio", "Consultar e ajustar", 0x2C),
-        STRESS_SETTING("Estresse automático", "Consultar e ajustar", 0x36),
-        WORKOUT("Treinos", "Iniciar treino", 0x69),
-        MOTION("Acelerômetro", "Ler movimento", 0xA1)
-    }
     private var reading = Reading.BATTERY
     private var dayOffset = 0
     private var detailsRequested = false
@@ -122,15 +106,7 @@ class MainActivity : ComponentActivity() {
                         Reading.HRV, Reading.STRESS, Reading.BATTERY).associateWith { archive.latest(address, it.name) }
                 }.orEmpty()
             }
-            val groups = listOf(
-                "Medições ao vivo" to listOf(Reading.HEART, Reading.OXYGEN),
-                "Atividade e descanso" to listOf(Reading.STEPS, Reading.SLEEP),
-                "Histórico do anel" to listOf(Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY, Reading.HRV, Reading.STRESS),
-                "Treinos" to listOf(Reading.WORKOUT),
-                "Coleta automática" to listOf(Reading.HR_SETTING, Reading.OXYGEN_SETTING, Reading.STRESS_SETTING),
-                "Dispositivo" to listOf(Reading.BATTERY),
-                "Gestos e toque" to emptyList<Reading>()
-            ).map { (title, metrics) ->
+            val groups = ringSections.map { (title, metrics) ->
                 PanelSection(title, metrics.map { metric ->
                     PanelMetric(metric.title, values[metric] ?: "Sem leitura",
                         PanelAction(metric.label, ready) { runMetric(metric) },
@@ -146,7 +122,7 @@ class MainActivity : ComponentActivity() {
                             }))
                 })
             }
-            val inactivity = PanelSection("Inatividade", listOf(PanelMetric(
+            val inactivity = PanelSection(INACTIVITY_SECTION, listOf(PanelMetric(
                 "Ocorrências da sincronização",
                 "Consultas sem resposta, respostas vazias e leituras com o anel carregando.",
                 PanelAction("Ver ocorrências por data", ringAddress != null) {

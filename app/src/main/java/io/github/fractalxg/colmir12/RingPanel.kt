@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -58,14 +59,17 @@ internal fun RingPanel(
     dialog: PanelDialog?,
     motionLab: MotionLab,
     startMotion: PanelAction,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialSection: String? = null,
+    initiallyShowAppearance: Boolean = false,
+    initialMetric: String? = null
 ) {
     val context = LocalContext.current
     val appearance = remember(context) { RingAppearance(context) }
     var palette by remember(appearance) { mutableStateOf(appearance.palette) }
     var mini by remember(appearance) { mutableStateOf(appearance.miniMetric) }
-    var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    var sectionTitle by rememberSaveable { mutableStateOf(sections.firstOrNull()?.title) }
+    var settingsOpen by rememberSaveable { mutableStateOf(initiallyShowAppearance) }
+    var sectionTitle by rememberSaveable { mutableStateOf(initialSection ?: sections.firstOrNull()?.title) }
     val section = sections.find { it.title == sectionTitle } ?: sections.firstOrNull()
     LaunchedEffect(section?.title) {
         if (section?.title != "Gestos e toque") motionLab.touchEnabled = false
@@ -82,7 +86,16 @@ internal fun RingPanel(
     }
     MaterialTheme(colorScheme = remember(palette) { palette.scheme() }) {
         Surface(color = palette.page, modifier = Modifier.fillMaxSize()) {
+            val sectionIndex = 4 + devices.size + (if (stop == null) 0 else 1) + (if (update == null) 0 else 1)
+            val metricIndex = section?.metrics?.indexOfFirst { it.title == initialMetric } ?: -1
+            val initialIndex = when {
+                initialSection == null -> 0
+                initialMetric == "accelerometer-live" -> sectionIndex + 1 + (section?.metrics?.size ?: 0)
+                metricIndex >= 0 -> sectionIndex + 1 + metricIndex
+                else -> sectionIndex
+            }
             LazyColumn(
+                state = rememberLazyListState(initialIndex),
                 modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

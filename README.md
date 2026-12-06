@@ -41,3 +41,7 @@ O APK de teste usa a chave de depuração do runner. Se o Android rejeitar uma a
 [A referência do protocolo BLE](https://github.com/JakobLeander/colmi-ring) documenta a consulta de bateria do R12.
 
 Outras referências do protocolo incluem [Gadgetbridge](https://gadgetbridge.org/gadgets/wearables/yawell/), [Pulse Layer](https://github.com/wielorzeczownik/pulse-layer) e a [documentação Big Data](https://colmi.puxtril.com/bigdata/).
+
+## Galeria de telas por commit
+
+A [galeria](https://fractalxg.github.io/colmi-r12-android/) mostra as capturas e a árvore de arquivos do mesmo SHA. Consulte o [inventário versionado](gallery/inventory.json) e as [instruções de captura](gallery/README.md).

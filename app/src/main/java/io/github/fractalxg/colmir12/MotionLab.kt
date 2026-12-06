@@ -100,14 +100,14 @@ internal class MotionLab {
         lastTouch = "Nenhum evento recebido."
     }
 
-    fun calibrate() {
+    fun calibrate(now: Long = SystemClock.elapsedRealtime()) {
         if (!canCalibrate) return
         baselineMs = baselineInput.toLong()
         gestureMs = gestureInput.toLong()
         gestureSamples = 0
         profile = null
         phase = Phase.BASELINE
-        since = SystemClock.elapsedRealtime()
+        since = now
         baseline = zero
         baselineCount = 0
         peak = zero
@@ -183,6 +183,11 @@ internal class MotionLab {
         gestureInput = maxOf(3500L, measured.minGesture).toString()
     }
 
+    fun recordTouch(device: String, key: String) {
+        touchCount++
+        lastTouch = "$device · $key"
+    }
+
     fun capture(event: KeyEvent): Boolean {
         val device = event.device ?: return false
         if (!touchEnabled || device.isVirtual || event.deviceId < 0) return false
@@ -193,8 +198,7 @@ internal class MotionLab {
                 KeyEvent.KEYCODE_CAMERA, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN)) return false
         // The input device name is shown so the user can distinguish the ring from other accessories.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            touchCount++
-            lastTouch = "${device.name} · ${KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")}"
+            recordTouch(device.name, KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_"))
         }
         return true
     }
@@ -265,7 +269,7 @@ internal fun MotionLabPanel(lab: MotionLab, gestures: Boolean, start: PanelActio
             } else {
                 Text("A calibração fica disponível após medir a taxa de envio do anel.")
             }
-            FilledTonalButton(onClick = lab::calibrate, enabled = lab.canCalibrate) { Text("Calibrar gesto") }
+            FilledTonalButton(onClick = { lab.calibrate() }, enabled = lab.canCalibrate) { Text("Calibrar gesto") }
             Text(lab.message)
             Text("Gestos reconhecidos · ${lab.gestureCount}")
             HorizontalDivider()

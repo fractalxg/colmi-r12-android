@@ -1,0 +1,819 @@
+{
+  "schema": 1,
+  "locale": "pt-BR",
+  "theme": "Lavanda (Ameixa no cenário escuro)",
+  "viewport": {
+    "width": 1080,
+    "height": 2400,
+    "density": 360
+  },
+  "fixture": {
+    "seed": 724,
+    "date": "2024-12-05"
+  },
+  "scope": "Não há login nem perfis. Browser, instalador e seletor do launcher pertencem ao Android e ficam fora da galeria; as permissões reais e os widgets do app são capturados.",
+  "screens": [
+    {
+      "id": "dashboard",
+      "title": "Painel e conexão",
+      "flow": "Abrir o app / Buscar anéis",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "unpaired",
+          "expect": "Nenhum anel selecionado."
+        },
+        {
+          "id": "searching",
+          "expect": "Buscando anéis próximos…"
+        },
+        {
+          "id": "found",
+          "expect": "Usar COLMI R12 · Conectado"
+        },
+        {
+          "id": "not-found",
+          "expect": "Nenhum anel encontrado."
+        },
+        {
+          "id": "scan-error",
+          "expect": "Falha ao buscar anéis"
+        },
+        {
+          "id": "syncing",
+          "expect": "Sincronizando batimentos"
+        },
+        {
+          "id": "connection-error",
+          "expect": "O anel não respondeu"
+        },
+        {
+          "id": "background",
+          "expect": "Desativar sincronização em segundo plano"
+        },
+        {
+          "id": "update",
+          "expect": "Ver atualização v9.9.0"
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "title": "Frequência cardíaca",
+      "flow": "Medições ao vivo / Medir batimentos",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Medições ao vivo",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "measuring",
+          "expect": "Medindo · 68 bpm"
+        },
+        {
+          "id": "success",
+          "expect": "68 bpm"
+        }
+      ]
+    },
+    {
+      "id": "oxygen",
+      "title": "Oxigênio no sangue",
+      "flow": "Medições ao vivo / Medir oxigênio",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Medições ao vivo",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "measuring",
+          "expect": "Medindo · 98%"
+        },
+        {
+          "id": "success",
+          "expect": "98 %"
+        }
+      ]
+    },
+    {
+      "id": "activity",
+      "title": "Atividade diária",
+      "flow": "Atividade e descanso / Consultar atividade",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Atividade e descanso",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "6.240 passos"
+        }
+      ]
+    },
+    {
+      "id": "sleep",
+      "title": "Sono",
+      "flow": "Atividade e descanso / Sono",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/SleepStageChart.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Atividade e descanso",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sincronize com o anel para carregar o gráfico de sono."
+        },
+        {
+          "id": "success",
+          "expect": "Profundo"
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "title": "Batimentos no histórico",
+      "flow": "Histórico do anel / Batimentos",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Histórico do anel",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "65 bpm"
+        }
+      ]
+    },
+    {
+      "id": "history-oxygen",
+      "title": "Oxigênio no histórico",
+      "flow": "Histórico do anel / Oxigênio",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Histórico do anel",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "96–99%"
+        }
+      ]
+    },
+    {
+      "id": "history-hrv",
+      "title": "Variação entre batimentos",
+      "flow": "Histórico do anel / Variação",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Histórico do anel",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "42 ms"
+        }
+      ]
+    },
+    {
+      "id": "history-stress",
+      "title": "Estresse",
+      "flow": "Histórico do anel / Estresse",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Histórico do anel",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "31/100"
+        }
+      ]
+    },
+    {
+      "id": "workouts",
+      "title": "Treinos",
+      "flow": "Treinos / Iniciar treino",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Treinos",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "measuring",
+          "expect": "Caminhada · 102 bpm"
+        },
+        {
+          "id": "success",
+          "expect": "24min 18s"
+        }
+      ]
+    },
+    {
+      "id": "auto",
+      "title": "Coleta de batimentos",
+      "flow": "Coleta automática",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Coleta automática",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "A cada 10 min"
+        }
+      ]
+    },
+    {
+      "id": "auto-oxygen",
+      "title": "Coleta de oxigênio",
+      "flow": "Coleta automática",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Coleta automática",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "Ativada"
+        }
+      ]
+    },
+    {
+      "id": "auto-stress",
+      "title": "Coleta de estresse",
+      "flow": "Coleta automática",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Coleta automática",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "success",
+          "expect": "Desativada"
+        }
+      ]
+    },
+    {
+      "id": "device",
+      "title": "Bateria",
+      "flow": "Dispositivo",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Dispositivo",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem leitura"
+        },
+        {
+          "id": "charging",
+          "expect": "Carregando"
+        },
+        {
+          "id": "success",
+          "expect": "Fora da carga"
+        }
+      ]
+    },
+    {
+      "id": "accelerometer",
+      "title": "Acelerômetro",
+      "flow": "Dispositivo / Iniciar leitura",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MotionLab.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Dispositivo",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Aguardando amostras XYZ"
+        },
+        {
+          "id": "live",
+          "expect": "envios em"
+        }
+      ]
+    },
+    {
+      "id": "gestures",
+      "title": "Gestos, calibração e toque",
+      "flow": "Gestos e toque / Calibrar gesto / Ouvir toque",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MotionLab.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "section": "Gestos e toque",
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Calibração de gesto"
+        },
+        {
+          "id": "live",
+          "expect": "envios em"
+        },
+        {
+          "id": "calibrating",
+          "expect": "Mantenha o anel parado"
+        },
+        {
+          "id": "recognized",
+          "expect": "Gesto reconhecido no app."
+        },
+        {
+          "id": "touch",
+          "expect": "MEDIA_NEXT"
+        }
+      ]
+    },
+    {
+      "id": "inactivity",
+      "title": "Inatividade",
+      "flow": "Inatividade / Ver ocorrências",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+      ],
+      "section": "Inatividade",
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Ocorrências da sincronização"
+        }
+      ]
+    },
+    {
+      "id": "appearance",
+      "title": "Aparência",
+      "flow": "Painel / Engrenagem",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingAppearance.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "light",
+          "expect": "Paleta do app e dos widgets"
+        },
+        {
+          "id": "dark",
+          "expect": "Ameixa escura"
+        }
+      ]
+    },
+    {
+      "id": "permission-bluetooth",
+      "title": "Permissão Bluetooth",
+      "flow": "Buscar anéis / Permissão do Android",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "prompt",
+          "expect": "permission_allow_button"
+        }
+      ]
+    },
+    {
+      "id": "permission-notifications",
+      "title": "Permissão de notificações",
+      "flow": "Sincronizar em segundo plano / Permissão do Android",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingSyncService.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "prompt",
+          "expect": "permission_allow_button"
+        }
+      ]
+    },
+    {
+      "id": "query-day",
+      "title": "Dia da consulta",
+      "flow": "Consultar atividade ou histórico",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Dia da consulta"
+        }
+      ]
+    },
+    {
+      "id": "archive-picker",
+      "title": "Data do histórico salvo",
+      "flow": "Histórico salvo",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Histórico salvo · Bateria"
+        }
+      ]
+    },
+    {
+      "id": "archive-empty",
+      "title": "Histórico salvo vazio",
+      "flow": "Histórico salvo",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Nenhum registro salvo"
+        }
+      ]
+    },
+    {
+      "id": "activity-detail",
+      "title": "Detalhe da atividade",
+      "flow": "Atividade / Selecionar dia",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem registros nesse dia"
+        },
+        {
+          "id": "success",
+          "expect": "Atividade · 05/12/2024"
+        }
+      ]
+    },
+    {
+      "id": "sleep-detail",
+      "title": "Detalhe do sono",
+      "flow": "Sono / Ler noites registradas",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/SleepStageChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "23:01 · Leve"
+        }
+      ]
+    },
+    {
+      "id": "heart-detail",
+      "title": "Detalhe dos batimentos",
+      "flow": "Batimentos / Ler histórico",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem registros nesse dia"
+        },
+        {
+          "id": "success",
+          "expect": "Batimentos · 05/12/2024"
+        }
+      ]
+    },
+    {
+      "id": "oxygen-detail",
+      "title": "Detalhe de oxigênio",
+      "flow": "Oxigênio / Ler histórico",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem registros armazenados"
+        },
+        {
+          "id": "success",
+          "expect": "Histórico de oxigênio no sangue"
+        }
+      ]
+    },
+    {
+      "id": "stress-detail",
+      "title": "Detalhe de estresse",
+      "flow": "Estresse / Ler histórico",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem registros nesse dia"
+        },
+        {
+          "id": "success",
+          "expect": "Estresse · 05/12/2024"
+        }
+      ]
+    },
+    {
+      "id": "hrv-detail",
+      "title": "Detalhe da variação entre batimentos",
+      "flow": "Variação / Ler histórico",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Sem registros nesse dia"
+        },
+        {
+          "id": "success",
+          "expect": "Variação entre batimentos · 05/12/2024"
+        }
+      ]
+    },
+    {
+      "id": "battery-detail",
+      "title": "Histórico de bateria",
+      "flow": "Bateria / Histórico salvo / Data",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Bateria · 05/12/2024"
+        }
+      ]
+    },
+    {
+      "id": "inactivity-picker",
+      "title": "Data das ocorrências",
+      "flow": "Inatividade / Ver ocorrências",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Inatividade · selecione a data"
+        }
+      ]
+    },
+    {
+      "id": "inactivity-detail",
+      "title": "Ocorrências do dia",
+      "flow": "Inatividade / Selecionar data",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/RingArchive.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Nenhuma ocorrência registrada"
+        },
+        {
+          "id": "success",
+          "expect": "Resposta sem dados"
+        }
+      ]
+    },
+    {
+      "id": "workout-mode",
+      "title": "Modalidade",
+      "flow": "Treinos / Iniciar treino",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Modalidade do treino"
+        }
+      ]
+    },
+    {
+      "id": "workout-picker",
+      "title": "Sessões salvas",
+      "flow": "Treinos / Ver sessões salvas",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Inicie um treino"
+        },
+        {
+          "id": "success",
+          "expect": "Caminhada · 24min 18s"
+        }
+      ]
+    },
+    {
+      "id": "workout-detail",
+      "title": "Detalhe da sessão",
+      "flow": "Sessões salvas / Selecionar treino",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/ReadingChart.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "BPM médio 102"
+        }
+      ]
+    },
+    {
+      "id": "settings-heart",
+      "title": "Configuração automática de batimentos",
+      "flow": "Coleta automática / Consultar e ajustar",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Batimentos automáticos · A cada 10 min"
+        }
+      ]
+    },
+    {
+      "id": "settings-oxygen",
+      "title": "Configuração automática de oxigênio",
+      "flow": "Coleta automática / Consultar e ajustar",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Medição automática de oxigênio · Ativada"
+        }
+      ]
+    },
+    {
+      "id": "settings-stress",
+      "title": "Configuração automática de estresse",
+      "flow": "Coleta automática / Consultar e ajustar",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
+        "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Estresse automático · Desativada"
+        }
+      ]
+    },
+    {
+      "id": "widget-mini",
+      "title": "Widget mini",
+      "flow": "Tela inicial Android / Adicionar widget",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingWidgets.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "—"
+        },
+        {
+          "id": "success",
+          "expect": "74%"
+        }
+      ]
+    },
+    {
+      "id": "widget-battery",
+      "title": "Widget bateria",
+      "flow": "Tela inicial Android / Adicionar widget",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingWidgets.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Abra o app para sincronizar"
+        },
+        {
+          "id": "charging",
+          "expect": "Carregando"
+        },
+        {
+          "id": "success",
+          "expect": "74%"
+        }
+      ]
+    },
+    {
+      "id": "widget-summary",
+      "title": "Widget resumo",
+      "flow": "Tela inicial Android / Adicionar widget",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingWidgets.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "empty",
+          "expect": "Abra o app para sincronizar"
+        },
+        {
+          "id": "success",
+          "expect": "63 bpm"
+        }
+      ]
+    }
+  ]
+}
