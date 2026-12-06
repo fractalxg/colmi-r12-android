@@ -1,5 +1,10 @@
 [
   {
+    "sha": "405004aea34225b94d67127d8432c8e80db3e0fe",
+    "subject": "Permite republicar o acervo da galeria sem renderizar as telas novamente",
+    "date": "2026-12-06T18:20:59-03:00"
+  },
+  {
     "sha": "d08beed7c9520cccd9bb5c365764006b1ad46c7d",
     "subject": "Repete a conexão ADB ao iniciar a captura e atualiza o README",
     "date": "2026-12-06T18:03:15-03:00"
