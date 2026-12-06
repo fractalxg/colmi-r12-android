@@ -1,5 +1,10 @@
 [
   {
+    "sha": "e936c3be73895a307a7be0fd17f23fc487df877a",
+    "subject": "Confere cartões do app contra o inventário da galeria",
+    "date": "2026-12-06T13:40:52-03:00"
+  },
+  {
     "sha": "2d3ae0c4fb95991c300cbd068d6ab7f6a06cda15",
     "subject": "Fecha permissões Android após captura para isolar cenários",
     "date": "2026-12-06T13:40:12-03:00"
