@@ -19,7 +19,7 @@ import java.util.UUID
 class RingSyncService : Service() {
     companion object {
         private const val INTERVAL = 300_000L
-        private const val STOP = "io.github.fractalxg.colmir12.STOP_SYNC"
+        internal const val STOP = "io.github.fractalxg.colmir12.STOP_SYNC"
         private var panelVisible = false
         private var active: RingSyncService? = null
 
@@ -92,7 +92,7 @@ class RingSyncService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(41, notification())
+        startForeground(41, ringSyncNotification(this))
         active = this
         if (nextDue == 0L && !panelVisible) poll()
         return START_STICKY
@@ -100,23 +100,6 @@ class RingSyncService : Service() {
 
     private fun hasPermission(): Boolean = Build.VERSION.SDK_INT < 31 ||
         checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-
-    private fun notification(): Notification {
-        val channel = "ring_sync"
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(channel, "Sincronização do anel", NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 41, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val stop = PendingIntent.getService(this, 41, Intent(this, RingSyncService::class.java).setAction(STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(this, channel)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Sincronização do COLMI R12")
-            .setContentText("Tentativas de leitura a cada 5 minutos")
-            .setContentIntent(open).setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Parar", stop).build())
-            .build()
-    }
 
     private fun poll() {
         handler.removeCallbacks(tick)
@@ -402,4 +385,21 @@ class RingSyncService : Service() {
 
 class RingSyncAlarm : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = RingSyncService.wake()
+}
+
+internal fun ringSyncNotification(context: Context): Notification {
+    val channel = "ring_sync"
+    context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(channel, "Sincronização do anel", NotificationManager.IMPORTANCE_LOW))
+    val open = PendingIntent.getActivity(context, 41, Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val stop = PendingIntent.getService(context, 41, Intent(context, RingSyncService::class.java).setAction(RingSyncService.STOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    return Notification.Builder(context, channel)
+        .setSmallIcon(android.R.drawable.stat_notify_sync)
+        .setContentTitle("Sincronização do COLMI R12")
+        .setContentText("Tentativas de leitura a cada 5 minutos")
+        .setContentIntent(open).setOngoing(true)
+        .addAction(Notification.Action.Builder(null, "Parar", stop).build())
+        .build()
 }

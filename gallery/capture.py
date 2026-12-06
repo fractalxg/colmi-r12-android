@@ -117,10 +117,15 @@ def interface_text():
 
 
 def capture(screen, case, output):
+    adb("shell", "cmd", "statusbar", "collapse")
     adb("shell", "am", "force-stop", PACKAGE)
+    if screen["id"] == "sync-notification":
+        adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
     result = adb("shell", "am", "start", "-W", "-n", ACTIVITY, "--es", "screen", screen["id"], "--es", "state", case["id"])
     if "Error" in result:
         raise RuntimeError(result)
+    if screen["id"] == "sync-notification":
+        adb("shell", "cmd", "statusbar", "expand-notifications")
     for attempt in range(5):
         try:
             visible = interface_text()
@@ -140,6 +145,12 @@ def capture(screen, case, output):
         if screen["id"] == "gestures" and case["id"] in ("calibrating", "recognized", "touch"):
             adb("shell", "input", "swipe", "540", "1910", "540", "830", "400")
         time.sleep(.35)
+    diagnostic = Path("gallery-diagnostics") / f"{screen['id']}--{case['id']}.png"
+    diagnostic.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        diagnostic.write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+    except subprocess.SubprocessError:
+        pass
     raise ValueError(f"Marcador não visível: {case['expect']!r}. Interface: {visible[:1700] if 'visible' in locals() else '(sem XML)'}")
 
 
@@ -151,18 +162,24 @@ def main():
     output = Path(sys.argv[1] if len(sys.argv) > 1 else "gallery-output")
     output.mkdir(parents=True, exist_ok=True)
     captures = []
+    failures = []
     prepare()
     for screen in INVENTORY["screens"]:
         for case in screen["scenarios"]:
             try:
                 captures.append(capture(screen, case, output))
             except (RuntimeError, ValueError, subprocess.SubprocessError) as error:
+                failures.append({"screen": screen["id"], "scenario": case["id"], "reason": str(error)})
                 print(f"Falha em {screen['id']}/{case['id']}: {error}", file=sys.stderr, flush=True)
     sha = command("git", "rev-parse", "HEAD").strip()
     manifest = {"schema": 1, "sha": sha, "subject": command("git", "log", "-1", "--format=%s").strip(),
                 "date": command("git", "log", "-1", "--format=%cI").strip(), "repo": "fractalxg/colmi-r12-android",
                 "files": source_paths(), "inventory": INVENTORY, "captures": captures}
     (output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if failures:
+        diagnostic = Path("gallery-diagnostics")
+        diagnostic.mkdir(exist_ok=True)
+        (diagnostic / "pending.json").write_text(json.dumps(failures, ensure_ascii=False, indent=2), encoding="utf-8")
     validate(output, manifest)
 
 

@@ -45,6 +45,9 @@ class GalleryActivity : ComponentActivity() {
                 initialMetric = fixture.metric
             )
         }
+        if (screen == "sync-notification" && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            getSystemService(android.app.NotificationManager::class.java).notify(41, ringSyncNotification(this))
+        }
         val permissions = when (screen) {
             "permission-bluetooth" -> arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
             "permission-notifications" -> arrayOf(Manifest.permission.POST_NOTIFICATIONS)

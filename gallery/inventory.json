@@ -459,6 +459,20 @@
       ]
     },
     {
+      "id": "sync-notification",
+      "title": "Notificação da sincronização",
+      "flow": "Sincronização em segundo plano / Painel de notificações do Android",
+      "sources": [
+        "app/src/main/java/io/github/fractalxg/colmir12/RingSyncService.kt"
+      ],
+      "scenarios": [
+        {
+          "id": "success",
+          "expect": "Sincronização do COLMI R12"
+        }
+      ]
+    },
+    {
       "id": "query-day",
       "title": "Dia da consulta",
       "flow": "Consultar atividade ou histórico",
