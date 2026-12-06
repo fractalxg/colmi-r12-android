@@ -117,24 +117,8 @@ jobs:
   pages:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: store
-    runs-on: ubuntu-24.04
-    concurrency:
-      group: gallery-pages
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: screenshots-history
-          persist-credentials: false
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
-      - uses: actions/deploy-pages@v4
-        id: deploy
+    uses: ./.github/workflows/gallery-pages.yml
