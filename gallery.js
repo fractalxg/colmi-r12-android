@@ -1,8 +1,8 @@
 "use strict";
 const repo = "fractalxg/colmi-r12-android";
-const commitPattern = /^[0-9a-f]{40}$/;
+const shaPattern = /^[0-9a-f]{40}$/;
 const $ = (id) => document.getElementById(id);
-const app = {index: [], manifest: null, file: null, sha: null, request: 0};
+const view = {index: [], sha: null, manifest: null, orientation: "portrait", request: 0, expanded: new Set()};
 const stateNames = {
   empty: "Vazio", success: "Com dados", light: "Lavanda", dark: "Ameixa escura", charging: "Carregando",
   searching: "Buscando", found: "Anel encontrado", "not-found": "Nenhum anel", "scan-error": "Erro de busca",
@@ -19,100 +19,53 @@ function node(tag, text, className) {
   return element;
 }
 
+
 async function read(url) {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }
 
-function setStatus(message, sha) {
+function status(message) {
   $("status").replaceChildren(document.createTextNode(message));
-  if (sha) {
-    const commit = node("a", " Ver commit no GitHub");
-    commit.href = `https://github.com/${repo}/commit/${sha}`;
-    $("status").append(commit);
+  if (view.sha) {
+    const link = node("a", " Ver commit");
+    link.href = `https://github.com/${repo}/commit/${view.sha}`;
+    $("status").append(link);
   }
 }
 
-function updateUrl() {
+function share() {
   const url = new URL(location.href);
-  if (app.sha) url.searchParams.set("commit", app.sha);
-  if (app.file) url.searchParams.set("file", app.file); else url.searchParams.delete("file");
+  url.searchParams.set("commit", view.sha);
+  url.searchParams.set("orientation", view.orientation);
+  url.searchParams.delete("file");
   if (url.href !== location.href) history.pushState({}, "", url);
 }
 
-function showTree(files) {
-  const root = {folders: new Map(), files: new Map()};
-  for (const path of files) {
-    const pieces = path.split("/");
-    const name = pieces.pop();
-    let branch = root;
-    for (const part of pieces) {
-      if (!branch.folders.has(part)) branch.folders.set(part, {folders: new Map(), files: new Map()});
-      branch = branch.folders.get(part);
-    }
-    branch.files.set(name, path);
-  }
-  function render(branch, container, prefix = "") {
-    for (const [name, subtree] of [...branch.folders].sort(([a], [b]) => a.localeCompare(b))) {
-      const full = prefix + name + "/";
-      const folder = node("details");
-      folder.open = app.file?.startsWith(full) ?? false;
-      folder.append(node("summary", name + "/"));
-      const body = node("div", "", "tree-level");
-      render(subtree, body, full);
-      folder.append(body);
-      container.append(folder);
-    }
-    for (const [name, path] of [...branch.files].sort(([a], [b]) => a.localeCompare(b))) {
-      const file = node("button", name, "file");
-      file.type = "button";
-      file.title = path;
-      file.dataset.file = path;
-      file.setAttribute("aria-pressed", String(path === app.file));
-      file.onclick = () => selectFile(path);
-      container.append(file);
-    }
-  }
-  $("tree").replaceChildren();
-  render(root, $("tree"));
-}
-
-function selectFile(path) {
-  app.file = path;
-  for (const button of $("tree").querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", String(button.dataset.file === path));
-  }
-  updateUrl();
-  showCaptures();
-}
-
-function showCaptures() {
+function render() {
   $("screens").replaceChildren();
-  $("filter").replaceChildren();
-  if (app.file) {
-    $("filter").append(document.createTextNode(app.file + " "));
-    const source = node("a", "Abrir fonte");
-    source.href = `https://github.com/${repo}/blob/${app.sha}/${app.file.split("/").map(encodeURIComponent).join("/")}`;
-    $("filter").append(source);
+  if (!view.manifest) return;
+  const manifest = view.manifest;
+  const captures = manifest.captures.filter((entry) => (entry.orientation || "portrait") === view.orientation);
+  if (!captures.length) {
+    $("screens").append(node("p", "Este commit ainda não tem capturas nesta orientação.", "empty"));
+    return;
   }
-  const manifest = app.manifest;
-  if (!manifest) return;
-  const matches = manifest.inventory.screens.filter((screen) => !app.file || screen.sources.includes(app.file));
-  for (const screen of matches) {
-    const block = node("article", "", "screen");
-    block.append(node("h3", screen.title), node("p", screen.flow));
-    const list = node("div", "", "capture-list");
-    for (const scenario of screen.scenarios) {
-      const capture = manifest.captures.find((entry) => entry.screen === screen.id && entry.scenario === scenario.id);
-      const label = stateNames[scenario.id] || scenario.id;
-      if (!capture) {
-        list.append(node("p", `${label} · captura pendente`));
-        continue;
-      }
+  for (const screen of manifest.inventory.screens) {
+    const entries = captures.filter((capture) => capture.screen === screen.id);
+    if (!entries.length) continue;
+    const group = node("details", "", "screen");
+    group.open = view.expanded.has(screen.id);
+    group.ontoggle = () => { if (group.open) view.expanded.add(screen.id); else view.expanded.delete(screen.id); };
+    group.append(node("summary", `${screen.title} · ${entries.length}`), node("p", screen.flow, "screen-flow"));
+    const list = node("div", "", "capture-list " + view.orientation);
+    for (const entry of entries) {
+      const label = stateNames[entry.scenario] || entry.scenario;
+      const title = `${screen.title} · ${label}`;
       const image = node("img");
-      image.src = `./commits/${manifest.sha}/${capture.image}`;
-      image.alt = `${screen.title} · ${label}`;
+      image.src = `./commits/${manifest.sha}/${entry.image}`;
+      image.alt = title;
       image.loading = "lazy";
       const button = node("button", "", "capture");
       button.type = "button";
@@ -120,76 +73,73 @@ function showCaptures() {
       button.onclick = () => {
         const large = $("large-shot").querySelector("img");
         large.src = image.src;
-        large.alt = image.alt;
+        large.alt = title;
+        $("image-title").textContent = title;
         $("large-shot").showModal();
       };
       list.append(button);
     }
-    block.append(list);
-    $("screens").append(block);
+    group.append(list);
+    $("screens").append(group);
   }
-  if (!matches.length) $("screens").append(node("p", "Este arquivo não está associado a telas neste commit."));
 }
 
-async function openCommit(sha, file = null, changeUrl = true) {
-  if (!commitPattern.test(sha)) return;
+function orientation(value) {
+  view.orientation = value === "landscape" ? "landscape" : "portrait";
+  $("orientation").querySelector(`[value="${view.orientation}"]`).checked = true;
+}
+
+async function openCommit(sha, updateUrl = true) {
+  if (!shaPattern.test(sha)) return;
   if ($("large-shot").open) $("large-shot").close();
-  const request = ++app.request;
-  app.sha = sha;
-  app.file = file;
-  app.manifest = null;
+  const request = ++view.request;
+  view.sha = sha;
+  view.manifest = null;
   $("sha").value = sha;
-  $("commits").value = app.index.some((item) => item.sha === sha) ? sha : "";
-  $("tree").replaceChildren();
-  showCaptures();
-  setStatus("Carregando…");
-  if (changeUrl) updateUrl();
+  $("commits").value = view.index.some((entry) => entry.sha === sha) ? sha : "";
+  render();
+  status("Carregando…");
+  if (updateUrl) share();
   try {
     const manifest = await read(`./commits/${sha}/manifest.json`);
-    if (request !== app.request) return;
+    if (request !== view.request) return;
     if (manifest.sha !== sha) throw new Error("SHA divergente");
-    app.manifest = manifest;
-    if (!manifest.files.includes(app.file)) app.file = null;
-    showTree(manifest.files);
-    showCaptures();
-    setStatus(`${manifest.captures.length} capturas · ${manifest.subject} · ${sha.slice(0, 12)}.`, sha);
+    view.manifest = manifest;
+    if (!view.expanded.size && manifest.inventory.screens.length) view.expanded.add(manifest.inventory.screens[0].id);
+    render();
+    status(`${manifest.inventory.screens.length} telas · ${sha.slice(0, 12)} · ${manifest.subject}.`);
   } catch (error) {
-    if (request !== app.request) return;
-    setStatus(error.message === "HTTP 404" ? "Este commit ainda não tem capturas publicadas." : "Não foi possível abrir o manifesto deste commit.", sha);
-    try {
-      const result = await read(`https://api.github.com/repos/${repo}/git/trees/${sha}?recursive=1`);
-      if (request !== app.request || !Array.isArray(result.tree)) return;
-      const files = result.tree.filter((entry) => entry.type !== "tree").map((entry) => entry.path);
-      if (!files.includes(app.file)) app.file = null;
-      showTree(files);
-      showCaptures();
-    } catch {
-      if (request === app.request) $("tree").append(node("p", "Árvore indisponível. Consulte o commit no GitHub."));
-    }
+    if (request === view.request) status(error.message === "404" ? "Este commit ainda não tem capturas publicadas." : "Não foi possível carregar as capturas.");
   }
 }
 
 async function start() {
   try {
-    app.index = (await read("./index.json")).filter((item) => commitPattern.test(item.sha));
-    for (const item of app.index) {
-      const option = node("option", `${item.sha.slice(0, 12)} · ${item.subject}`);
-      option.value = item.sha;
+    view.index = (await read("./index.json")).filter((entry) => shaPattern.test(entry.sha));
+    for (const entry of view.index) {
+      const option = node("option", `${entry.sha.slice(0, 12)} · ${entry.subject}`);
+      option.value = entry.sha;
       $("commits").append(option);
     }
-  } catch { setStatus("Índice indisponível."); }
+  } catch { status("O índice da galeria está indisponível."); }
   function fromUrl() {
-    const url = new URL(location.href);
-    const sha = url.searchParams.get("commit")?.toLowerCase() || app.index[0]?.sha;
-    if (sha && commitPattern.test(sha)) openCommit(sha, url.searchParams.get("file"), false);
-    else setStatus(sha ? "Informe um SHA completo de 40 caracteres." : "Ainda não há capturas publicadas.");
+    const params = new URLSearchParams(location.search);
+    orientation(params.get("orientation"));
+    const sha = params.get("commit")?.toLowerCase() || view.index[0]?.sha;
+    if (sha && shaPattern.test(sha)) openCommit(sha, false);
+    else if (sha) status("Informe um SHA completo de 40 caracteres.");
+    else if (view.index.length === 0) status("Ainda não há capturas publicadas.");
   }
   $("commit-form").onsubmit = (event) => {
     event.preventDefault();
     openCommit($("sha").value.trim().toLowerCase());
   };
   $("commits").onchange = () => openCommit($("commits").value);
-  $("all-files").onclick = () => selectFile(null);
+  $("orientation").onchange = (event) => {
+    orientation(event.target.value);
+    if (view.sha) share();
+    render();
+  };
   window.addEventListener("popstate", fromUrl);
   fromUrl();
 }
