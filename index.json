@@ -1,5 +1,10 @@
 [
   {
+    "sha": "5e3e257a3487ee869d070268c5f983b401314407",
+    "subject": "Documenta modelo reutilizável de screenshots e GitHub Pages",
+    "date": "2026-12-07T11:03:54-03:00"
+  },
+  {
     "sha": "42168e59fb1eaeb5d139918b401e1cad08451018",
     "subject": "Publica sempre o tema atual e aguarda a indexação do artifact do Pages",
     "date": "2026-12-06T18:57:20-03:00"
