@@ -54,7 +54,7 @@ internal fun RingPanel(
     sync: PanelAction,
     background: PanelAction,
     stop: PanelAction?,
-    update: PanelAction?,
+    updates: UpdateControls,
     dialog: PanelDialog?,
     motionLab: MotionLab,
     startMotion: PanelAction,
@@ -86,7 +86,7 @@ internal fun RingPanel(
     }
     MaterialTheme(colorScheme = remember(palette) { palette.scheme() }) {
         Surface(color = palette.page, modifier = Modifier.fillMaxSize()) {
-            val sectionIndex = 4 + devices.size + (if (stop == null) 0 else 1) + (if (update == null) 0 else 1)
+            val sectionIndex = 4 + devices.size + (if (stop == null) 0 else 1)
             val metricIndex = section?.metrics?.indexOfFirst { it.title == initialMetric } ?: -1
             val initialIndex = when {
                 initialSection == null -> 0
@@ -105,7 +105,7 @@ internal fun RingPanel(
                         Text("Meu anel", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                         FilledTonalIconButton(onClick = { settingsOpen = true }, modifier = Modifier.size(48.dp)) {
-                            Icon(painterResource(R.drawable.ic_appearance), contentDescription = "Configurar aparência")
+                            Icon(painterResource(R.drawable.ic_appearance), contentDescription = "Configurações")
                         }
                     }
                 }
@@ -140,7 +140,6 @@ internal fun RingPanel(
                 }
                 for (device in devices) item { ActionButton(device) }
                 if (stop != null) item { ActionButton(stop, primary = true) }
-                if (update != null) item { ActionButton(update) }
                 item { ActionButton(background) }
                 if (section != null) {
                     item {
@@ -177,10 +176,11 @@ internal fun RingPanel(
                         MotionLabPanel(motionLab, gestures = false, startMotion, stop)
                     }
                 }
+                item(key = "version") { VersionInfo(updates) }
             }
         }
         if (settingsOpen && dialog == null) {
-            AppearanceDialog(palette, mini, { choice ->
+            SettingsDialog(updates, palette, mini, { choice ->
                 appearance.palette = choice
                 palette = choice
                 updateRingWidgets(context)
@@ -284,12 +284,28 @@ private fun ActionButton(action: PanelAction, modifier: Modifier = Modifier.fill
 }
 
 @Composable
-private fun AppearanceDialog(
+private fun VersionInfo(updates: UpdateControls) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("COLMI R12 · v${updates.version}", style = MaterialTheme.typography.bodySmall)
+        updates.available?.let { tag ->
+            ActionButton(PanelAction("Atualizar para $tag", !updates.checking, updates.install), primary = true)
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialog(
+    updates: UpdateControls,
     palette: RingPalette, mini: MiniMetric, selectPalette: (RingPalette) -> Unit,
     selectMetric: (MiniMetric) -> Unit, close: () -> Unit
 ) {
-    AlertDialog(onDismissRequest = close, title = { Text("Aparência") }, text = {
+    AlertDialog(onDismissRequest = close, title = { Text("Configurações") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Atualizações", style = MaterialTheme.typography.titleSmall)
+            VersionInfo(updates)
+            ActionButton(PanelAction(if (updates.checking) "Verificando…" else "Verificar atualizações",
+                !updates.checking, updates.checkNow))
+            HorizontalDivider()
             Text("Paleta do app e dos widgets", style = MaterialTheme.typography.titleSmall)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (option in RingPalette.entries) {

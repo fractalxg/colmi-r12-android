@@ -37,7 +37,13 @@ Os cartões de atividade, batimentos, estresse e HRV permitem consultar hoje e o
 
 O painel e seus diálogos usam Jetpack Compose com Material 3. Os widgets usam Jetpack Glance e exibem os mesmos dados salvos no celular.
 
-Ao iniciar, o app consulta o último release estável no GitHub. Quando há uma versão mais nova, **Ver atualização** abre a página de download. A instalação continua manual com a assinatura atual.
+## Atualizações
+
+Ao abrir, o app consulta a versão estável mais recente no GitHub. Para repetir a consulta, toque no botão de **Configurações → Atualizações → Verificar atualizações**. A versão instalada aparece também no rodapé. Toque em **Atualizar** no rodapé ou nas configurações para baixar. Se ativar notificações, tocar no aviso também inicia o download.
+
+O app confere o tamanho, o identificador, a versão e a assinatura do arquivo antes de abrir o instalador. Na primeira vez, o Android pode pedir permissão para instalar apps desta fonte. Autorize o COLMI R12 e volte ao app para confirmar a instalação. Se negar, toque em **Atualizar** para tentar novamente. O arquivo fica no cache privado e pode ser reutilizado após nova validação.
+
+Quem usa a v0.8.12 ou anterior precisa instalar a primeira versão com esse recurso pelo GitHub Releases. Para preservar os dados, atualize sobre a instalação de produção existente.
 
 ## Compilação e publicação
 

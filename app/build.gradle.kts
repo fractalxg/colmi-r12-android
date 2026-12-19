@@ -23,6 +23,7 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.activity:activity-compose:1.10.1")

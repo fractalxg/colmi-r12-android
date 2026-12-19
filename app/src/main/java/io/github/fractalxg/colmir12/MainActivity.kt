@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
     private var selected by mutableStateOf<BluetoothDevice?>(null)
     private var backgroundEnabled by mutableStateOf(false)
     private var dialog by mutableStateOf<PanelDialog?>(null)
-    private var availableRelease by mutableStateOf<String?>(null)
+    private var updateRequest by mutableStateOf(0L)
     private val ringOptions = mutableStateListOf<PanelAction>()
     private val archive by lazy { RingArchive(this) }
     private val snapshots by lazy { RingSnapshots(this) }
@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (consumeUpdateRequest(intent)) updateRequest = System.nanoTime()
         enableEdgeToEdge()
         restoreRing()
         showSavedReadings()
@@ -144,25 +145,16 @@ class MainActivity : ComponentActivity() {
                 PanelAction(if (backgroundEnabled) "Desativar sincronização em segundo plano" else "Sincronizar em segundo plano",
                     selected != null || backgroundEnabled) { toggleBackgroundSync() },
                 if (showStopMeasurement) PanelAction(stopLabel, canStopMeasurement) { stopHeart() } else null,
-                availableRelease?.let { tag -> PanelAction("Ver atualização $tag", true) {
-                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://github.com/fractalxg/colmi-r12-android/releases/tag/$tag")))
-                } },
+                rememberUpdates(updateRequest),
                 dialog, motionLab, PanelAction("Iniciar leitura", ready) { runMetric(Reading.MOTION) },
                 onDismiss = { dialog = null }
             )
         }
-        checkRelease()
     }
 
-    private fun checkRelease() {
-        val installed = packageManager.getPackageInfo(packageName, 0).versionName ?: return
-        Thread({
-            val release = latestRingRelease(installed)
-            if (release != null) handler.post {
-                if (!isDestroyed) availableRelease = release
-            }
-        }, "colmi-release-check").start()
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (consumeUpdateRequest(intent)) updateRequest = System.nanoTime()
     }
 
     private fun showInactivity(ring: String) {

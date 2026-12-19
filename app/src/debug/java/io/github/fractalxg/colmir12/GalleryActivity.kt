@@ -39,7 +39,7 @@ class GalleryActivity : ComponentActivity() {
                     fixture.connected),
                 if (state in setOf("measuring", "calibrating", "recognized", "live"))
                     fixture.action("Encerrar medição") else null,
-                if (state == "update") fixture.action("Ver atualização v9.9.0") else null,
+                UpdateControls("0.8.12", if (state == "update") "v9.9.0" else null, false, {}, {}),
                 fixture.dialog, fixture.motion, fixture.action("Iniciar leitura", !fixture.motion.active), {},
                 initialSection = fixture.section, initiallyShowAppearance = screen == "appearance",
                 initialMetric = fixture.metric
