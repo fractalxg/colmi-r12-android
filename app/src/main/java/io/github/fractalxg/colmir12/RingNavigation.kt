@@ -28,3 +28,9 @@ internal val ringSections = listOf(
    )
 
 internal const val INACTIVITY_SECTION = "Inatividade"
+
+internal enum class RingArea(val label: String, vararg val sections: String) {
+    HEALTH("Saúde", "Medições ao vivo", "Histórico do anel"),
+    ACTIVITY("Atividade", "Atividade e descanso", "Treinos"),
+    DEVICE("Anel", "Dispositivo", "Coleta automática", "Gestos e toque", INACTIVITY_SECTION)
+}

@@ -4,6 +4,20 @@ App Android em Kotlin para consultar as leituras do COLMI R12 via Bluetooth Low 
 
 Baixe o APK em [Releases](https://github.com/fractalxg/colmi-r12-android/releases). Abra o app, toque em **Buscar anéis**, selecione seu R12 e escolha uma leitura no painel. Se o QRing estiver conectado ao anel, desconecte-o antes do teste.
 
+## Navegação
+
+Escolha uma das três abas e selecione uma seção para ver seus controles.
+
+| Aba | Seções |
+| --- | --- |
+| Saúde | Medições ao vivo e Histórico do anel |
+| Atividade | Atividade e descanso e Treinos |
+| Anel | Dispositivo (bateria e acelerômetro), Coleta automática, Gestos e toque e Inatividade (ocorrências de sincronização) |
+
+Em **Atividade → Atividade e descanso**, o cartão de passos mostra os 15 minutos com mais passos registrados e a média dos batimentos medidos nesse intervalo. Em caso de empate, aparece o primeiro intervalo. O resumo exige que os últimos históricos de passos e batimentos do anel selecionado tenham a mesma data e que haja pelo menos uma medição válida no intervalo. A quantidade de medições ajuda a avaliar a cobertura.
+
+## Recursos
+
 - **Medições ao vivo** de frequência cardíaca e SpO₂ com o anel no dedo.
 - **Atividade e descanso** com passos, distância, calorias estimadas e noites registradas.
 - **Histórico** com batimentos, SpO₂, estresse e HRV disponíveis no anel.
@@ -45,3 +59,9 @@ Outras referências do protocolo incluem [Gadgetbridge](https://gadgetbridge.org
 ## Galeria de telas por commit
 
 A [galeria](https://fractalxg.github.io/colmi-r12-android/) mostra capturas por commit, agrupadas por tela, com opções de retrato e paisagem. Consulte o [inventário versionado](gallery/inventory.json) e as [instruções de captura](gallery/README.md).
+
+## Ideias para próximos cruzamentos
+
+- **Sono e HRV** — comparar a duração do sono com a HRV da manhã seguinte, alinhando as noites pela data de despertar e indicando manhãs sem amostras.
+- **Treinos e batimentos** — comparar os batimentos do fim da sessão com os primeiros minutos após o treino, quando houver amostras com horário suficiente para essa comparação.
+- **Bateria e sincronização** — mostrar a última carga conhecida e o horário da leitura ao lado de cada falha, sem presumir que a bateria causou a falha.

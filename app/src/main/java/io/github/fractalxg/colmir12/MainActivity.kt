@@ -106,9 +106,14 @@ class MainActivity : ComponentActivity() {
                         Reading.HRV, Reading.STRESS, Reading.BATTERY).associateWith { archive.latest(address, it.name) }
                 }.orEmpty()
             }
+            val activitySummary = remember(archived) {
+                peakActivity(archived[Reading.STEPS]?.chart, archived[Reading.HEART_HISTORY]?.chart)
+            }
             val groups = ringSections.map { (title, metrics) ->
                 PanelSection(title, metrics.map { metric ->
-                    PanelMetric(metric.title, values[metric] ?: "Sem leitura",
+                    val value = values[metric] ?: "Sem leitura"
+                    PanelMetric(metric.title,
+                        if (metric == Reading.STEPS && activitySummary != null) "$value\n\n$activitySummary" else value,
                         PanelAction(metric.label, ready) { runMetric(metric) },
                         when (metric) {
                             Reading.WORKOUT -> PanelAction("Ver sessões salvas", true) { showWorkouts() }

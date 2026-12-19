@@ -3,7 +3,6 @@ package io.github.fractalxg.colmir12
 import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -70,6 +69,7 @@ internal fun RingPanel(
     var mini by remember(appearance) { mutableStateOf(appearance.miniMetric) }
     var settingsOpen by rememberSaveable { mutableStateOf(initiallyShowAppearance) }
     var sectionTitle by rememberSaveable { mutableStateOf(initialSection ?: sections.firstOrNull()?.title) }
+    val area = RingArea.entries.firstOrNull { it.sections.any { title -> title == sectionTitle } } ?: RingArea.HEALTH
     val section = sections.find { it.title == sectionTitle } ?: sections.firstOrNull()
     LaunchedEffect(section?.title) {
         if (section?.title != "Gestos e toque") motionLab.touchEnabled = false
@@ -144,11 +144,26 @@ internal fun RingPanel(
                 item { ActionButton(background) }
                 if (section != null) {
                     item {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (group in sections) {
-                                FilterChip(selected = group == section, onClick = { sectionTitle = group.title },
-                                    label = { Text(group.title) }, shape = CircleShape)
+                        Column {
+                            TabRow(selectedTabIndex = area.ordinal) {
+                                for (choice in RingArea.entries) {
+                                    Tab(selected = choice == area,
+                                        onClick = { if (choice != area) sectionTitle = choice.sections.first() },
+                                        text = { Text(choice.label) })
+                                }
+                            }
+                            Column(Modifier.fillMaxWidth().selectableGroup()) {
+                                for (title in area.sections) {
+                                    val active = section.title == title
+                                    Row(Modifier.fillMaxWidth()
+                                        .selectable(active, role = Role.RadioButton, onClick = { sectionTitle = title })
+                                        .heightIn(min = 48.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        RadioButton(active, onClick = null)
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(title, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                                    }
+                                }
                             }
                         }
                     }
