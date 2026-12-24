@@ -48,7 +48,7 @@ private fun Context.notifyRelease(release: RingRelease) {
     val tap = PendingIntent.getActivity(this, NOTICE, launch,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     manager.notify(NOTICE, Notification.Builder(this, CHANNEL)
-        .setSmallIcon(R.drawable.ic_ring_launcher_foreground)
+        .setSmallIcon(R.drawable.ic_ring_notification)
         .setContentTitle("COLMI R12 ${release.tag} disponível")
         .setContentText("Toque para baixar a atualização.")
         .setContentIntent(tap).setAutoCancel(true).setOnlyAlertOnce(true).build())
