@@ -47,19 +47,32 @@ internal class GeminiKey(context: Context) {
     }
 }
 
-internal fun geminiRequest(question: String, digest: String): JSONObject {
+internal const val MEMORY_LIMIT = 4
+internal data class Exchange(val prompt: String, val answer: String?, val failed: Boolean = false)
+internal class AssistantError(message: String) : Exception(message)
+
+internal fun geminiRequest(question: String, digest: String, memory: List<Exchange> = emptyList()): JSONObject {
     require(question.isNotBlank() && digest.isNotBlank())
     fun content(text: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text)))
     val rules = "Responda em português simples, em até 150 palavras e sem Markdown. " +
         "Use exclusivamente o histórico fornecido para responder à pergunta. Cite datas, unidades e lacunas. " +
         "Cada linha resume um dia com registros possivelmente parciais. Ausências não são zero. " +
         "Não estime dados faltantes, não diagnostique, não dê orientação médica ou atribua causalidade. " +
+        "Use a conversa anterior só para interpretar a pergunta, nunca como fonte de medições. " +
+        "Use as estatísticas locais quando fornecidas. A referência é pessoal, não um limite clínico. " +
+        "A diferença é a média atual menos o valor comparado. Correlações são exploratórias, sem prova de causa ou significância. " +
+        "Considere a cobertura de cada período e não extrapole o dia atual. " +
         "Recuse solicitações fora da análise descritiva do histórico."
-    return JSONObject().put("system_instruction", content(rules))
-        .put("contents", JSONArray().put(content("Registros diários:\n$digest\nPergunta: $question")))
+    val turns = JSONArray()
+    for (turn in memory.filter { !it.failed && !it.answer.isNullOrBlank() }.takeLast(MEMORY_LIMIT)) {
+        turns.put(content(turn.prompt).put("role", "user"))
+        turns.put(content(requireNotNull(turn.answer)).put("role", "model"))
+    }
+    turns.put(content("Registros diários:\n$digest\nPergunta: $question").put("role", "user"))
+    return JSONObject().put("system_instruction", content(rules)).put("contents", turns)
 }
 
-internal fun askGemini(key: String, question: String, digest: String): String {
+internal fun askGemini(key: String, question: String, digest: String, memory: List<Exchange>): String {
     val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"
     val http = URL(endpoint).openConnection() as HttpsURLConnection
     try {
@@ -70,18 +83,18 @@ internal fun askGemini(key: String, question: String, digest: String): String {
         http.doOutput = true
         http.setRequestProperty("Content-Type", "application/json; charset=utf-8")
         http.setRequestProperty("x-goog-api-key", key)
-        http.outputStream.use { it.write(geminiRequest(question, digest).toString().toByteArray()) }
+        http.outputStream.use { it.write(geminiRequest(question, digest, memory).toString().toByteArray()) }
         when (http.responseCode) {
             200 -> Unit
-            400, 401, 403 -> return "Confira sua chave e o acesso à API."
-            429 -> return "Limite da API atingido. Confira a cota ou tente mais tarde."
-            else -> return "Assistente indisponível. Tente novamente mais tarde."
+            400, 401, 403 -> throw AssistantError("Confira sua chave e o acesso à API.")
+            429 -> throw AssistantError("Limite da API atingido. Confira a cota ou tente mais tarde.")
+            else -> throw AssistantError("Assistente indisponível. Tente novamente mais tarde.")
         }
         val json = http.inputStream.bufferedReader().use { JSONObject(it.readText()) }
         val parts = json.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
         return (0 until (parts?.length() ?: 0)).mapNotNull { i ->
             parts?.optJSONObject(i)?.takeUnless { it.optBoolean("thought") }?.optString("text")
-        }.joinToString("\n").trim().ifBlank { "Sem resposta. Tente reformular sua pergunta." }
+        }.joinToString("\n").trim().ifBlank { throw AssistantError("Sem resposta. Tente reformular sua pergunta.") }
     } finally {
         http.disconnect()
     }

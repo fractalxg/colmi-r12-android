@@ -20,13 +20,33 @@ Para importar sono, atividade e outras medições já registradas pelo anel, use
 
 1. Na tela inicial, toque em **Perguntar ao histórico**. Você pode consultar a prévia local sem configurar o assistente.
 2. Escolha hoje ou os últimos 7, 14 ou 30 dias. Filtre por sono e passos, pulso e SpO₂, HRV e estresse ou check-ups. **Tudo** reúne esses grupos.
-3. Para fazer perguntas, cadastre uma chave pessoal da [API de IA](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use o ícone de chave no topo do chat para substituí-la ou removê-la.
-4. Toque em **Revisar dados** e autorize o envio da seleção ao Google. A autorização vale enquanto o chat estiver aberto e você mantiver o mesmo período e assunto.
-5. Toque em uma pergunta rápida para enviá-la imediatamente. Em **Ver todas as perguntas**, você encontra outras sugestões para o assunto e os dias com registros. Para escrever uma pergunta própria, use o campo no rodapé e a seta de envio.
+3. Abra **Comparações e tendências** para ler a análise calculada no aparelho e **Revisar dados** para conferir os registros diários. A opção **Análise pessoal** vem ativada. Desative-a se preferir enviar apenas os resumos diários como dados do anel.
+4. Para fazer perguntas, cadastre uma chave pessoal da [API de IA](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use o ícone de chave no topo do chat para substituí-la ou removê-la.
+5. Autorize o envio ao Google e toque em uma pergunta rápida para enviá-la imediatamente. Para escrever uma pergunta própria, use o campo no rodapé e a seta de envio.
 
-As mensagens aparecem na tela até você fechar o chat ou trocar de período ou assunto. Cada pergunta é independente. Para perguntar sobre uma resposta anterior, inclua o contexto na nova pergunta.
+### Como interpretar a análise pessoal
 
-Cada consulta envia ao Google a pergunta e os registros diários exibidos na prévia. O resumo exclui o endereço Bluetooth, o nome do anel e as amostras individuais dos históricos automáticos. Dias sem registros são omitidos. As médias usam apenas as amostras disponíveis e podem representar dias incompletos. As conversas não são arquivadas pelo app.
+Os cálculos usam o histórico local do anel selecionado. Cada dia com dados tem o mesmo peso. A cobertura aparece por medida, porque o anel pode registrar passos em um dia sem registrar sono. Dias ausentes ficam fora do cálculo. Hoje pode estar incompleto, especialmente para totais de passos.
+
+| Resultado | Como o app calcula |
+| --- | --- |
+| Referência individual | Mediana dos valores diários nos 30 dias anteriores ao início da seleção. Exige pelo menos 7 dias com registros daquela medida. |
+| Comparação de períodos | Média da seleção e média do intervalo imediatamente anterior de mesma duração. Hoje é comparado com ontem. Sete dias são comparados com os sete anteriores. |
+| Diferença | Média atual menos a média anterior ou a mediana pessoal, na unidade da medida. Para SpO₂, a diferença é em pontos percentuais. |
+| Tendência | Inclinação de uma reta ajustada por mínimos quadrados a pelo menos 3 dias com registros. Usa a distância real entre as datas e mostra a variação estimada por dia. |
+| Correlação | Coeficiente de Pearson de −1 a +1, com pelo menos 5 datas em comum e variação nas duas medidas. O painel informa quantos dias entraram no cálculo. |
+
+O app relaciona sono com passos, pulso, HRV e estresse, além de HRV com estresse e pulso com SpO₂ mínima. Os check-ups usam o último registro válido de cada dia e formam um par separado de pulso e SpO₂. O filtro de assunto limita as medidas usadas. Selecione **Tudo** para cruzar assuntos.
+
+Uma correlação positiva indica que os valores tendem a subir ou cair juntos. Uma negativa indica variação em sentidos opostos. Os resultados são exploratórios, sobretudo com poucos dias. Eles não demonstram causa, significância estatística ou condição clínica. A referência descreve seu histórico pessoal.
+
+### Memória e controle dos dados
+
+Para continuar uma conversa, pergunte “Como meu pulso mudou em relação à semana anterior?” e depois “E como isso se compara à minha referência?”. O app inclui até **quatro pares anteriores de pergunta e resposta** bem-sucedidos na próxima consulta. As respostas anteriores ajudam a interpretar a pergunta. Os registros selecionados continuam sendo a fonte das medições.
+
+**Limpar conversa** apaga as mensagens da sessão e retira a autorização de envio. Fechar o chat, trocar o anel, o período ou o assunto, alterar a chave ou ligar e desligar a análise também reinicia a conversa. O app não salva as mensagens em disco. Limpar a sessão não apaga dados já enviados ao provedor.
+
+Cada envio inclui a pergunta, o contexto recente e os resumos diários selecionados. Com a análise ativada, inclui também as estatísticas exibidas em **Comparações e tendências**, com agregados dos períodos anteriores. O resumo exclui o endereço Bluetooth, o nome do anel e as amostras individuais dos históricos automáticos.
 
 **Privacidade** — Dados do anel podem ser sensíveis. [Os termos do Google](https://ai.google.dev/gemini-api/terms) orientam a não enviar dados pessoais, confidenciais ou sensíveis aos serviços gratuitos. Use uma conta e um plano adequados e confira a cobrança antes do envio. Evite incluir identificadores na pergunta. As respostas podem conter erros e não substituem orientação médica.
 
@@ -101,10 +121,12 @@ O app confere o tamanho do arquivo, o identificador do pacote, a versão e o cer
 | Interface e gráficos | Jetpack Compose, Material 3 e Canvas | Exibe as abas, os cartões, as configurações e os gráficos interativos. |
 | Comunicação com o R12 | Bluetooth Low Energy (BLE) e GATT | Localiza o anel, envia comandos e recebe medições e históricos pelo protocolo do dispositivo. |
 | Histórico local | SQLite via SQLiteOpenHelper | Guarda registros por anel e data, incluindo leituras de bateria e ocorrências da sincronização. |
-| Preferências e últimas leituras | SharedPreferences e JSON | Mantém o anel selecionado, a aparência, as últimas leituras e as sessões de treino. |
+| Preferências e últimas leituras | SharedPreferences e JSON | Mantém o anel selecionado, a preferência do widget Mini, as últimas leituras e as sessões de treino. |
 | Sincronização em segundo plano | Serviço Android em primeiro plano e notificações | Executa consultas periódicas com o painel fechado e oferece a ação de parar o serviço. |
 | Widgets | Jetpack Glance | Exibe os dados locais nos três formatos da tela inicial do Android. |
 | Atualização do painel | Kotlin StateFlow e Compose | Avisa o painel quando o histórico local muda para que os cartões sejam atualizados. |
+| Análise pessoal | Kotlin, java.time e estatística descritiva | Agrupa leituras por data e calcula medianas, médias, regressão linear e correlação de Pearson no celular. |
+| Memória da conversa | Estado do Jetpack Compose e JSON | Mantém as mensagens em memória e envia até quatro interações anteriores com os papéis de usuário e assistente. |
 | Perguntas sobre o histórico | API de IA, HTTPS e Android Keystore | Resume os dados no celular e usa a API generateContent com chave pessoal cifrada em AES-GCM. |
 | Busca e download de versões | Kotlin Coroutines, API REST do GitHub e HTTPS | Consulta o último release estável e baixa o APK fora da thread da interface. |
 | Instalação | PackageManager, AndroidX FileProvider e instalador do Android | Verifica o pacote e a assinatura e concede ao instalador acesso de leitura ao APK no cache privado. |

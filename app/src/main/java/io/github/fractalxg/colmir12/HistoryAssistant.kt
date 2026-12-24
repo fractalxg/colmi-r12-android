@@ -43,18 +43,24 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
     var topic by remember { mutableStateOf(Topic.ALL) }
     var question by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    val messages = remember(days, topic) { mutableStateListOf<Exchange>() }
+    var includeStats by remember { mutableStateOf(true) }
+    val messages = remember(days, topic, includeStats) { mutableStateListOf<Exchange>() }
     var expanded by remember(days, topic) { mutableStateOf(false) }
+    var statsOpen by remember(days, topic) { mutableStateOf(false) }
     var previewOpen by remember(days, topic) { mutableStateOf(false) }
-    var consent by remember(days, topic) { mutableStateOf(false) }
+    var consent by remember(days, topic, includeStats) { mutableStateOf(false) }
     val scroll = key(days, topic) { rememberScrollState() }
-    val digest by key(days, topic) {
+    val analysis by key(days, topic) {
         val period = days
         val category = topic
-        produceState<String?>(null) {
-            value = if (ring == null) "" else withContext(Dispatchers.IO) {
+        produceState<Analysis?>(null) {
+            value = if (ring == null) Analysis("", "", 0) else withContext(Dispatchers.IO) {
                 RingArchive(context).use { db ->
-                    historyDigest(period, category, LocalDate.now()) { metric, date -> db.read(ring, metric, date, date) }
+                    val job = currentCoroutineContext()
+                    analyzeHistory(period, category, LocalDate.now()) { metric, date ->
+                        job.ensureActive()
+                        db.read(ring, metric, date, date)
+                    }
                 }
             }
         }
@@ -62,6 +68,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
     fun changeKey(remove: Boolean) {
         if (busy) return
         consent = false
+        messages.clear()
         busy = true
         error = ""
         val input = secret
@@ -78,11 +85,19 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
             } finally { busy = false }
         }
     }
-    val preview = digest.orEmpty()
+    val preview = analysis?.preview(includeStats).orEmpty()
     val ready = !busy && !edit && saved && consent && preview.isNotBlank()
-    val singleDay = preview.isNotBlank() && !preview.contains('\n')
-    val prompts = remember(topic, days, singleDay) {
-        quickQuestions(topic, days, singleDay)
+    val singleDay = analysis?.count == 1
+    val prompts = remember(topic, days, singleDay, includeStats) {
+        buildList {
+            if (includeStats) {
+                add(QuickQuestion(R.drawable.ic_chat_calendar, "Como as médias se comparam ao período anterior?"))
+                add(QuickQuestion(R.drawable.ic_chat_pulse, "Como estou em relação à minha referência pessoal?"))
+                if (days >= 3 && !singleDay) add(QuickQuestion(R.drawable.ic_chat_trend, "Que tendências aparecem nas medições?"))
+                if (days >= 5 && !singleDay) add(QuickQuestion(R.drawable.ic_chat_steps, "Que correlações aparecem e quais são as limitações?"))
+            }
+            addAll(quickQuestions(topic, days, singleDay))
+        }
     }
 
     fun send(prompt: String, custom: Boolean = false) {
@@ -90,17 +105,20 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
         busy = true
         expanded = false
         previewOpen = false
+        statsOpen = false
         if (custom) question = ""
+        val memory = messages.toList()
         val index = messages.size
         messages.add(Exchange(prompt, null))
         scope.launch {
             try {
-                val response = withContext(Dispatchers.IO) { askGemini(vault.read(), prompt, preview) }
+                val response = withContext(Dispatchers.IO) { askGemini(vault.read(), prompt, preview, memory) }
                 messages[index] = Exchange(prompt, response)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                messages[index] = Exchange(prompt, "Não foi possível consultar o assistente. Confira a conexão e a chave.")
+            } catch (failure: Exception) {
+                val reason = (failure as? AssistantError)?.message ?: "Não foi possível consultar o assistente. Confira a conexão e a chave."
+                messages[index] = Exchange(prompt, reason, failed = true)
             } finally { busy = false }
         }
     }
@@ -168,20 +186,45 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                     }
                     when {
                         ring == null -> Text("Selecione um anel na tela inicial para consultar seu histórico.")
-                        digest == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        analysis == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                         preview.isBlank() -> Text("Sem registros. Escolha outro período, faça um check-up ou sincronize o anel.")
                         else -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Análise pessoal", fontWeight = FontWeight.Bold)
+                                    Text("Incluir comparação, referência dos 30 dias anteriores e estatísticas locais.",
+                                        style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
+                                }
+                                Switch(checked = includeStats, onCheckedChange = { includeStats = it }, enabled = !busy)
+                            }
+                            if (includeStats) {
+                                Surface(onClick = { statsOpen = !statsOpen }, color = RingPalette.tint,
+                                    shape = RoundedCornerShape(18.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ChatIcon(R.drawable.ic_chat_trend)
+                                            Text("Comparações e tendências", Modifier.weight(1f).padding(horizontal = 10.dp),
+                                                color = RingPalette.primary, fontWeight = FontWeight.Bold)
+                                            ChatIcon(if (statsOpen) R.drawable.ic_chat_up else R.drawable.ic_chat_down)
+                                        }
+                                        if (statsOpen) SelectionContainer {
+                                            Text(analysis?.statistics.orEmpty(), Modifier.padding(top = 12.dp),
+                                                style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                    }
+                                }
+                            }
                             Surface(onClick = { previewOpen = !previewOpen }, color = RingPalette.card,
                                 shape = RoundedCornerShape(18.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         ChatIcon(R.drawable.ic_chat_calendar)
-                                        val count = preview.lines().size
+                                        val count = analysis?.count ?: 0
                                         Text("Revisar dados · $count " + if (count == 1) "dia" else "dias",
                                             Modifier.weight(1f).padding(horizontal = 10.dp))
                                         ChatIcon(if (previewOpen) R.drawable.ic_chat_up else R.drawable.ic_chat_down)
                                     }
-                                    if (previewOpen) Text(preview, Modifier.padding(top = 12.dp),
+                                    if (previewOpen) Text(analysis?.daily.orEmpty(), Modifier.padding(top = 12.dp),
                                         style = MaterialTheme.typography.bodySmall)
                                 }
                             }
@@ -189,7 +232,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                                 style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(consent, { consent = it }, enabled = !busy && saved && !edit)
-                                Text("Autorizo enviar estes dados ao Google a cada pergunta nesta sessão.",
+                                Text("Autorizo enviar ao Google os dados selecionados, a análise se ativada, minha pergunta e até $MEMORY_LIMIT perguntas e respostas anteriores.",
                                     style = MaterialTheme.typography.bodyMedium)
                             }
                         }
@@ -213,8 +256,16 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                             }
                         }
                     }
-                    if (messages.isNotEmpty()) Text("Cada pergunta usa a prévia atual, sem enviar a conversa anterior. A IA pode errar e não substitui orientação médica.",
-                        color = RingPalette.muted, style = MaterialTheme.typography.bodySmall)
+                    if (messages.isNotEmpty()) {
+                        Text("Memória das últimas $MEMORY_LIMIT interações. A IA pode errar e não substitui orientação médica.",
+                            color = RingPalette.muted, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            messages.clear()
+                            consent = false
+                            question = ""
+                            scope.launch { scroll.scrollTo(0) }
+                        }, enabled = !busy) { Text("Limpar conversa") }
+                    }
                     if (messages.isEmpty()) {
                         Text("O que você quer saber?", fontWeight = FontWeight.Bold, fontSize = 22.sp)
                         Text(when {
@@ -267,7 +318,6 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
     }
 }
 
-private data class Exchange(val prompt: String, val answer: String?)
 
 @Composable
 private fun ChatIcon(id: Int, description: String? = null) {
