@@ -28,7 +28,7 @@
         },
         {
           "id": "assistant",
-          "expect": "Google Gemini"
+          "expect": "Assistente de saúde"
         },
         {
           "id": "unpaired",

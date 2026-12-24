@@ -156,7 +156,7 @@ internal fun RingPanel(
                     Surface(onClick = { ask = true }, shape = RoundedCornerShape(22.dp), color = palette.card) {
                         Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("GEMINI", color = palette.primary, fontSize = 11.sp, letterSpacing = 2.sp)
+                                Text("ASSISTENTE", color = palette.primary, fontSize = 11.sp, letterSpacing = 2.sp)
                                 Text("Perguntar ao histórico", fontWeight = FontWeight.Bold, fontSize = 19.sp)
                                 Text("Perguntas rápidas ou uma pergunta sua", color = palette.muted, fontSize = 13.sp)
                             }

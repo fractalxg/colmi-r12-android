@@ -73,9 +73,9 @@ internal fun askGemini(key: String, question: String, digest: String): String {
         http.outputStream.use { it.write(geminiRequest(question, digest).toString().toByteArray()) }
         when (http.responseCode) {
             200 -> Unit
-            400, 401, 403 -> return "Confira sua chave e o acesso à Gemini API."
+            400, 401, 403 -> return "Confira sua chave e o acesso à API."
             429 -> return "Limite da API atingido. Confira a cota ou tente mais tarde."
-            else -> return "Gemini indisponível. Tente novamente mais tarde."
+            else -> return "Assistente indisponível. Tente novamente mais tarde."
         }
         val json = http.inputStream.bufferedReader().use { JSONObject(it.readText()) }
         val parts = json.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")

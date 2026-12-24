@@ -18,9 +18,9 @@ Para importar sono, atividade e outras medições já registradas pelo anel, use
 
 ## Perguntas sobre o histórico
 
-1. Na tela inicial, toque em **Perguntar ao histórico**. Você pode consultar a prévia local sem configurar o Gemini.
+1. Na tela inicial, toque em **Perguntar ao histórico**. Você pode consultar a prévia local sem configurar o assistente.
 2. Escolha hoje ou os últimos 7, 14 ou 30 dias. Filtre por sono e passos, pulso e SpO₂, HRV e estresse ou check-ups. **Tudo** reúne esses grupos.
-3. Para fazer perguntas, cadastre uma chave pessoal da [Gemini API](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use o ícone de chave no topo do chat para substituí-la ou removê-la.
+3. Para fazer perguntas, cadastre uma chave pessoal da [API de IA](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use o ícone de chave no topo do chat para substituí-la ou removê-la.
 4. Toque em **Revisar dados** e autorize o envio da seleção ao Google. A autorização vale enquanto o chat estiver aberto e você mantiver o mesmo período e assunto.
 5. Toque em uma pergunta rápida para enviá-la imediatamente. Em **Ver todas as perguntas**, você encontra outras sugestões para o assunto e os dias com registros. Para escrever uma pergunta própria, use o campo no rodapé e a seta de envio.
 
@@ -105,7 +105,7 @@ O app confere o tamanho do arquivo, o identificador do pacote, a versão e o cer
 | Sincronização em segundo plano | Serviço Android em primeiro plano e notificações | Executa consultas periódicas com o painel fechado e oferece a ação de parar o serviço. |
 | Widgets | Jetpack Glance | Exibe os dados locais nos três formatos da tela inicial do Android. |
 | Atualização do painel | Kotlin StateFlow e Compose | Avisa o painel quando o histórico local muda para que os cartões sejam atualizados. |
-| Perguntas sobre o histórico | [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite), HTTPS e Android Keystore | Resume os dados no celular e usa a API generateContent com chave pessoal cifrada em AES-GCM. |
+| Perguntas sobre o histórico | API de IA, HTTPS e Android Keystore | Resume os dados no celular e usa a API generateContent com chave pessoal cifrada em AES-GCM. |
 | Busca e download de versões | Kotlin Coroutines, API REST do GitHub e HTTPS | Consulta o último release estável e baixa o APK fora da thread da interface. |
 | Instalação | PackageManager, AndroidX FileProvider e instalador do Android | Verifica o pacote e a assinatura e concede ao instalador acesso de leitura ao APK no cache privado. |
 | Testes e distribuição | JUnit 4, Gradle, GitHub Actions, zipalign e apksigner | Executa testes locais, gera o APK e automatiza o alinhamento, a assinatura e a publicação no GitHub Releases. |

@@ -100,7 +100,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                messages[index] = Exchange(prompt, "Não foi possível consultar o Gemini. Confira a conexão e a chave.")
+                messages[index] = Exchange(prompt, "Não foi possível consultar o assistente. Confira a conexão e a chave.")
             } finally { busy = false }
         }
     }
@@ -124,7 +124,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                     AssistantMark()
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text("Meu histórico", fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                        Text("Google Gemini · Flash-Lite", color = RingPalette.muted, fontSize = 12.sp)
+                        Text("Assistente de saúde", color = RingPalette.muted, fontSize = 12.sp)
                     }
                     IconButton(onClick = {
                         secret = ""
@@ -140,10 +140,10 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                     if (edit) {
                         Surface(color = RingPalette.card, shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(if (saved) "Gerenciar chave" else "Conecte o Gemini", fontWeight = FontWeight.Bold)
+                                Text(if (saved) "Gerenciar chave" else "Configurar assistente", fontWeight = FontWeight.Bold)
                                 Text("A chave fica cifrada neste aparelho.", color = RingPalette.muted)
                                 OutlinedTextField(secret, { secret = it }, enabled = !busy, singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(), label = { Text("Chave da Gemini API") },
+                                    modifier = Modifier.fillMaxWidth(), label = { Text("Chave da API") },
                                     visualTransformation = PasswordVisualTransformation(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                                 Row {
@@ -202,7 +202,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AssistantMark()
-                            Text("Gemini", fontWeight = FontWeight.Bold)
+                            Text("Assistente", fontWeight = FontWeight.Bold)
                         }
                         Surface(color = RingPalette.card, shape = RoundedCornerShape(4.dp, 20.dp, 20.dp, 20.dp)) {
                             Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
