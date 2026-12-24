@@ -1,5 +1,10 @@
 [
   {
+    "sha": "c009f6299923499dc362fc741eae6d0b8222f9cb",
+    "subject": "Atualiza o ícone adaptativo do COLMI R12 para Menta noturna",
+    "date": "2026-12-24T19:49:18-03:00"
+  },
+  {
     "sha": "16f08f1e3b03053174d4ca5e8693400a3d494909",
     "subject": "Renova o painel com check-up sob demanda e perguntas ao Gemini sobre o histórico",
     "date": "2026-12-24T19:19:30-03:00"
