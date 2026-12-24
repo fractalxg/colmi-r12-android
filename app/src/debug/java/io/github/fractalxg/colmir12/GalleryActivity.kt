@@ -27,7 +27,7 @@ class GalleryActivity : ComponentActivity() {
         }
         val fixture = GalleryFixture(screen, state)
         RingAppearance(this).apply {
-            palette = if (state == "dark") RingPalette.AMEIXA else RingPalette.LAVANDA
+            palette = if (state == "dark") RingPalette.AMEIXA else if (state == "light") RingPalette.LAVANDA else RingPalette.MENTA
             miniMetric = MiniMetric.BATTERY
         }
         enableEdgeToEdge()
@@ -41,8 +41,12 @@ class GalleryActivity : ComponentActivity() {
                     fixture.action("Encerrar medição") else null,
                 UpdateControls("0.8.12", if (state == "update") "v9.9.0" else null, false, {}, {}),
                 fixture.dialog, fixture.motion, fixture.action("Iniciar leitura", !fixture.motion.active), {},
-                initialSection = fixture.section, initiallyShowAppearance = screen == "appearance",
-                initialMetric = fixture.metric
+                initialSection = fixture.section, initiallyShowAppearance = screen == "appearance" || state in setOf("background", "update"),
+                initialMetric = fixture.metric,
+                initiallyAsk = state == "assistant",
+                home = HomeState(null, if (state == "checkup") 68 else null, null,
+                    if (state == "checkup") Reading.OXYGEN else null,
+                    fixture.action(if (state == "checkup") "Cancelar check-up" else "Iniciar check-up", fixture.connected))
             )
         }
         if (screen == "sync-notification" && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
@@ -130,6 +134,7 @@ private class GalleryFixture(screen: String, state: String) {
         "found" -> "Selecione um anel já conectado."
         "not-found" -> "Nenhum anel encontrado."
         "scan-error" -> "Falha ao buscar anéis (2). Tente novamente."
+        "checkup" -> "Mantenha o anel firme no dedo durante a medição."
         "syncing" -> "Sincronizando batimentos de hoje…"
         "measuring" -> "Mantenha o anel firme no dedo durante a medição."
         "connection-error" -> "O anel não respondeu. Desconecte-o do QRing e tente novamente."

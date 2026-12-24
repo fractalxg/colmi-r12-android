@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
     private val bigWrite = UUID.fromString("de5bf72a-d711-4e47-af26-65e3012a5dc7")
     private val bigNotify = UUID.fromString("de5bf729-d711-4e47-af26-65e3012a5dc7")
 
-    private var reading = Reading.BATTERY
+    private var reading by mutableStateOf(Reading.BATTERY)
     private var dayOffset = 0
     private var detailsRequested = false
     private var pendingSetting: Int? = null
@@ -68,16 +68,11 @@ class MainActivity : ComponentActivity() {
     private var syncSuccess = 0
     private var syncFailures = 0
     private var visible = false
-    private var lastSyncAttempt = -300_000L
     private val runNext = Runnable { nextReading() }
-    private val refreshPanel = object : Runnable {
-        override fun run() {
-            if (!visible) return
-            val remaining = 300_000L - (SystemClock.elapsedRealtime() - lastSyncAttempt)
-            if (remaining <= 0) startSync()
-            handler.postDelayed(this, if (remaining > 0) remaining else 300_000L)
-        }
-    }
+    private var checkup by mutableStateOf(false)
+    private var pulse by mutableStateOf<Int?>(null)
+    private var oxygen by mutableStateOf<Int?>(null)
+
     private var lastMotion: String? = null
     private val motionLab = MotionLab()
     private var historyResponse = StringBuilder()
@@ -139,14 +134,18 @@ class MainActivity : ComponentActivity() {
             RingPanel(
                 status, values[Reading.BATTERY], selected != null, groups + inactivity, ringOptions.toList(),
                 PanelAction("Buscar anéis", link == null && scanner == null && !autoSync) { startScan() },
-                PanelAction(if (autoSync) "Parar sincronização" else "Sincronizar agora", ready || autoSync) {
+                PanelAction(if (autoSync && !checkup) "Parar sincronização" else "Sincronizar agora", ready || (autoSync && !checkup)) {
                     if (autoSync) cancelSync() else startSync()
                 },
                 PanelAction(if (backgroundEnabled) "Desativar sincronização em segundo plano" else "Sincronizar em segundo plano",
                     selected != null || backgroundEnabled) { toggleBackgroundSync() },
-                if (showStopMeasurement) PanelAction(stopLabel, canStopMeasurement) { stopHeart() } else null,
+                if (showStopMeasurement && !checkup) PanelAction(stopLabel, canStopMeasurement) { stopHeart() } else null,
                 rememberUpdates(updateRequest),
                 dialog, motionLab, PanelAction("Iniciar leitura", ready) { runMetric(Reading.MOTION) },
+                home = HomeState(ringAddress, pulse, oxygen, if (checkup) reading else null,
+                    PanelAction(if (checkup) "Cancelar check-up" else "Iniciar check-up", ready || checkup) {
+                        if (checkup) cancelSync() else startSync(live = true)
+                    }),
                 onDismiss = { dialog = null }
             )
         }
@@ -342,7 +341,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startSync() {
+    private fun startSync(live: Boolean = false) {
         if (!visible || selected == null || link != null || scanner != null || autoSync) return
         if (requiredPermissions().any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
             status = "Autorize o Bluetooth em Buscar anéis para sincronizar."
@@ -352,8 +351,12 @@ class MainActivity : ComponentActivity() {
             status = "Ative o Bluetooth para sincronizar."
             return
         }
-        lastSyncAttempt = SystemClock.elapsedRealtime()
-        pending.addAll(listOf(Reading.BATTERY, Reading.STEPS, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
+        checkup = live
+        if (live) {
+            pulse = null
+            oxygen = null
+            pending.addAll(listOf(Reading.HEART, Reading.OXYGEN))
+        } else pending.addAll(listOf(Reading.BATTERY, Reading.STEPS, Reading.HEART_HISTORY, Reading.OXYGEN_HISTORY,
             Reading.SLEEP, Reading.STRESS, Reading.HRV))
         syncSuccess = 0
         syncFailures = 0
@@ -367,6 +370,18 @@ class MainActivity : ComponentActivity() {
         val metric = pending.removeFirstOrNull()
         if (metric == null) {
             autoSync = false
+            if (checkup) {
+                checkup = false
+                status = when {
+                    pulse == null && oxygen == null -> "Sem amostras. Ajuste o anel e tente novamente."
+                    pulse == null || oxygen == null -> "Check-up parcial · uma leitura sem resposta."
+                    else -> "Check-up concluído."
+                }
+                if (pulse != null || oxygen != null) {
+                    archive.save(snapshots.address, "CHECKUP", 0, checkupSummary(pulse, oxygen))
+                }
+                return
+            }
             status = if (syncFailures == 0) "Sincronização concluída." else "$syncSuccess consultas recebidas · $syncFailures sem resposta."
         } else connect(ring, metric)
     }
@@ -376,7 +391,12 @@ class MainActivity : ComponentActivity() {
         autoSync = false
         pending.clear()
         handler.removeCallbacks(runNext)
-        finishReading("Sincronização interrompida.")
+        if (checkup) {
+            checkup = false
+            status = "Check-up interrompido."
+            if (link != null && heartStarted) stopHeart()
+            else finishReading(status)
+        } else finishReading("Sincronização interrompida.")
     }
 
     private fun requiredPermissions() = if (Build.VERSION.SDK_INT >= 31)
@@ -460,12 +480,17 @@ class MainActivity : ComponentActivity() {
         val suffix = state?.let { " · $it" }.orEmpty()
         ringOptions.add(PanelAction("Usar ${name ?: "anel COLMI"}$suffix", true) {
             stopScan()
-            if (snapshots.address != device.address) motionLab.reset()
+            if (link != null || autoSync) return@PanelAction
+            if (snapshots.address != device.address) {
+                motionLab.reset()
+                pulse = null
+                oxygen = null
+            }
             snapshots.select(device.address, name ?: "COLMI R12")
             selected = device
             showSavedReadings()
             ringOptions.clear()
-            startSync()
+            status = "Anel selecionado. Inicie o check-up ou sincronize o histórico."
         })
     }
 
@@ -490,7 +515,7 @@ class MainActivity : ComponentActivity() {
         heartStarted = false
         heartStopping = false
         stopScan()
-        status = if (autoSync) "Sincronizando ${request.title.lowercase()}…" else "Conectando ao anel…"
+        status = if (checkup) "Medindo ${request.title.lowercase()}…" else if (autoSync) "Sincronizando ${request.title.lowercase()}…" else "Conectando ao anel…"
         link = device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (link == null) finishReading("Não foi possível conectar ao anel.")
         else {
@@ -559,7 +584,7 @@ class MainActivity : ComponentActivity() {
             values[reading] = displayResult
             if (reading != Reading.MOTION) snapshots.save(reading.name, displayResult)
         }
-        if (autoSync) {
+        if (autoSync && !checkup) {
             archive.recordSync(snapshots.address, reading.name, result)
             if (result == null) syncFailures++ else syncSuccess++
         }
@@ -751,10 +776,15 @@ class MainActivity : ComponentActivity() {
             Reading.HEART -> colmiHeartBpm(bytes)?.let {
                 lastBpm = it
                 values[reading] = "$it bpm"
+                if (checkup) {
+                    pulse = it
+                    stopHeart()
+                }
             }
             Reading.OXYGEN -> if (bytes.unsigned(1) == 3 && bytes.unsigned(2) == 0) {
                 val oxygen = bytes.unsigned(3)
                 if (oxygen in 50..100) {
+                    if (checkup) this.oxygen = oxygen
                     lastBpm = oxygen
                     values[reading] = "$oxygen%"
                     stopHeart()
@@ -867,7 +897,6 @@ class MainActivity : ComponentActivity() {
             requiredPermissions().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
             startForegroundService(android.content.Intent(this, RingSyncService::class.java))
         }
-        refreshPanel.run()
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
@@ -876,7 +905,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         motionLab.touchEnabled = false
         visible = false
-        handler.removeCallbacks(refreshPanel)
         cancelSync()
         if (scanner != null) {
             stopScan()

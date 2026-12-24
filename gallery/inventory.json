@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "locale": "pt-BR",
-  "theme": "Lavanda (Ameixa no cenário escuro)",
+  "theme": "Menta noturna no painel, Lavanda no cenário claro e Ameixa no escuro",
   "viewport": {
     "width": 1080,
     "height": 2400,
@@ -22,6 +22,14 @@
         "app/src/main/java/io/github/fractalxg/colmir12/MainActivity.kt"
       ],
       "scenarios": [
+        {
+          "id": "checkup",
+          "expect": "Cancelar check-up"
+        },
+        {
+          "id": "assistant",
+          "expect": "Google Gemini"
+        },
         {
           "id": "unpaired",
           "expect": "Nenhum anel selecionado."
@@ -56,7 +64,7 @@
         },
         {
           "id": "update",
-          "expect": "Ver atualização v9.9.0"
+          "expect": "Atualizar para v9.9.0"
         }
       ]
     },
@@ -448,7 +456,7 @@
     },
     {
       "id": "appearance",
-      "title": "Aparência",
+      "title": "Configurações",
       "flow": "Painel / Engrenagem",
       "sources": [
         "app/src/main/java/io/github/fractalxg/colmir12/RingPanel.kt",
@@ -461,7 +469,7 @@
         },
         {
           "id": "dark",
-          "expect": "Ameixa escura"
+          "expect": "Configurações"
         }
       ]
     },

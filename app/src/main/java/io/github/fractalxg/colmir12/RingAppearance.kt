@@ -9,6 +9,8 @@ internal enum class RingPalette(
     val label: String, val page: Color, val card: Color, val ink: Color, val muted: Color,
     val primary: Color, val onPrimary: Color, val tint: Color, val accent: Color, val onAccent: Color
 ) {
+    MENTA("Menta noturna", Color(0xFF101419), Color(0xFF1B2129), Color(0xFFF3F7FA), Color(0xFFB2BDC9),
+        Color(0xFF8DF2CE), Color(0xFF10231E), Color(0xFF24343A), Color(0xFF8DF2CE), Color(0xFF101419)),
     LAVANDA("Lavanda", Color(0xFFF9F2FB), Color(0xFFFFFBFF), Color(0xFF2C1835), Color(0xFF67556F),
         Color(0xFF62338B), Color.White, Color(0xFFEDDAFA), Color(0xFFC79AFF), Color(0xFF30114F)),
     CORAL("Coral", Color(0xFFFFF3ED), Color(0xFFFFFBF8), Color(0xFF341D24), Color(0xFF71585D),
@@ -20,7 +22,9 @@ internal enum class RingPalette(
     AMEIXA("Ameixa escura", Color(0xFF19141F), Color(0xFF251D2E), Color(0xFFF6EBFC), Color(0xFFCAB7D4),
         Color(0xFFD6B1FF), Color(0xFF352044), Color(0xFF3F314B), Color(0xFF55356B), Color(0xFFF5E7FF));
 
-    fun scheme() = (if (this == AMEIXA) darkColorScheme() else lightColorScheme()).copy(
+    val dark get() = this == AMEIXA || this == MENTA
+
+    fun scheme() = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         background = page, onBackground = ink, surface = card, onSurface = ink,
         primary = primary, onPrimary = onPrimary, primaryContainer = accent, onPrimaryContainer = onAccent,
         secondary = primary, onSecondary = onPrimary, secondaryContainer = tint, onSecondaryContainer = ink,
@@ -37,7 +41,7 @@ internal enum class MiniMetric(val label: String) {
 internal class RingAppearance(context: Context) {
     val storage = context.getSharedPreferences("ring_appearance", Context.MODE_PRIVATE)
     var palette: RingPalette
-        get() = RingPalette.entries.find { it.name == storage.getString("palette", null) } ?: RingPalette.LAVANDA
+        get() = RingPalette.entries.find { it.name == storage.getString("palette", null) } ?: RingPalette.MENTA
         set(value) { storage.edit().putString("palette", value.name).apply() }
     var miniMetric: MiniMetric
         get() = MiniMetric.entries.find { it.name == storage.getString("mini_metric", null) } ?: MiniMetric.BATTERY

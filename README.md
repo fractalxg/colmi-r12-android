@@ -10,6 +10,23 @@ Consulte o anel COLMI R12 pelo Bluetooth Low Energy, acompanhe o histórico no c
 2. Abra **Meu anel**, toque em **Buscar anéis** e conceda as permissões solicitadas para a busca. O Android pode pedir acesso à localização em versões anteriores ao Android 12.
 3. Selecione o R12 e toque em **Sincronizar agora** para consultar os registros disponíveis. O app lembra o anel escolhido e também pode listar dispositivos compatíveis já pareados ou conectados quando o Android informa seus nomes.
 
+## Check-up na tela inicial
+
+Abrir o painel ou selecionar o R12 exibe as leituras salvas, sem iniciar a sincronização completa. Com o anel firme no dedo, toque em **Iniciar check-up** e mantenha o app em primeiro plano. O app mede primeiro o pulso e depois a SpO₂. A tela indica a etapa em andamento e permite cancelar. Se apenas uma medida chegar, o resultado aparece como parcial. O histórico do assistente guarda o último check-up do dia com pelo menos uma leitura válida.
+
+Para importar sono, atividade e outras medições já registradas pelo anel, use **Sincronizar agora**. Essas consultas são independentes do check-up.
+
+## Perguntas sobre o histórico
+
+1. Na tela inicial, toque em **Perguntar ao histórico**. Você pode consultar a prévia local sem configurar o Gemini.
+2. Escolha hoje ou os últimos 7, 14 ou 30 dias. Filtre por sono e passos, pulso e SpO₂, HRV e estresse ou check-ups. **Tudo** reúne esses grupos.
+3. Para fazer perguntas, cadastre uma chave pessoal da [Gemini API](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use **Gerenciar chave** para substituí-la ou removê-la.
+4. Revise o resumo, escreva a pergunta, autorize o envio e toque em **Enviar**. Por exemplo, “Nos dias em que dormi mais, como variou minha contagem de passos?”
+
+Cada consulta envia ao Google a pergunta e os registros diários exibidos na prévia. O resumo exclui o endereço Bluetooth, o nome do anel e as amostras individuais dos históricos automáticos. Dias sem registros são omitidos. As médias usam apenas as amostras disponíveis e podem representar dias incompletos. As conversas não são arquivadas pelo app.
+
+**Privacidade** — Dados do anel podem ser sensíveis. [Os termos do Google](https://ai.google.dev/gemini-api/terms) orientam a não enviar dados pessoais, confidenciais ou sensíveis aos serviços gratuitos. Use uma conta e um plano adequados e confira a cobrança antes do envio. Evite incluir identificadores na pergunta. As respostas podem conter erros e não substituem orientação médica.
+
 ## Onde encontrar cada função
 
 Escolha uma aba e depois uma seção. Os controles da seção selecionada aparecem logo abaixo.
@@ -49,13 +66,13 @@ Em **Atividade → Treinos**, toque em **Iniciar treino**, escolha a modalidade 
 
 ## Sincronização
 
-O app tenta consultar bateria, atividade, batimentos, SpO₂, sono, estresse e HRV ao abrir o painel e a cada cinco minutos enquanto ele está ativo. Use **Sincronizar agora** para antecipar a consulta ou **Parar sincronização** para interrompê-la. As medições ao vivo são iniciadas separadamente em **Saúde**.
+**Sincronizar agora** consulta bateria, atividade, batimentos, SpO₂, sono, estresse e HRV. Use **Parar sincronização** para interromper a consulta.
 
-Para continuar com o painel fechado, toque em **Sincronizar em segundo plano** e permita notificações. O serviço tenta sincronizar a cada cinco minutos. Para interrompê-lo, use **Parar** na notificação ou **Desativar sincronização em segundo plano** no painel. O Android pode atrasar as tentativas em repouso ou encerrar o serviço. Após uma parada forçada ou reinício do celular, abra o app novamente.
+Para continuar com o painel fechado, toque em **Configurações → Sincronizar em segundo plano** e permita notificações. O serviço tenta sincronizar a cada cinco minutos. Para interrompê-lo, use **Parar** na notificação ou **Desativar sincronização em segundo plano** nas configurações. O Android pode atrasar as tentativas em repouso ou encerrar o serviço. Após uma parada forçada ou reinício do celular, abra o app novamente.
 
 ## Configurações e widgets
 
-Na tela **Meu anel**, toque na engrenagem para abrir **Configurações**. Em **Paleta do app e dos widgets**, escolha Lavanda, Coral, Oceano, Pistache ou Ameixa escura. A escolha fica salva e vale também para os widgets já adicionados.
+Na tela **Meu anel**, toque na engrenagem para abrir **Configurações**. Em **Paleta do app e dos widgets**, escolha Menta noturna (padrão inspirado no [Fractal Music](https://github.com/fractalxg/fractal-music-android)), Lavanda, Coral, Oceano, Pistache ou Ameixa escura. A escolha fica salva e vale também para os widgets já adicionados.
 
 No menu de widgets do Android, procure **COLMI R12 · Mini** (1 × 1), **COLMI R12 · Bateria** (2 × 1) ou **COLMI R12 · Resumo** (4 × 2). Em **Configurações → Leitura do widget 1 × 1**, escolha Bateria, Pulso ou Passos. O Mini começa com a bateria selecionada.
 
@@ -85,6 +102,7 @@ O app confere o tamanho do arquivo, o identificador do pacote, a versão e o cer
 | Sincronização em segundo plano | Serviço Android em primeiro plano e notificações | Executa consultas periódicas com o painel fechado e oferece a ação de parar o serviço. |
 | Widgets | Jetpack Glance | Exibe os dados locais nos três formatos da tela inicial do Android. |
 | Atualização do painel | Kotlin StateFlow e Compose | Avisa o painel quando o histórico local muda para que os cartões sejam atualizados. |
+| Perguntas sobre o histórico | [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite), HTTPS e Android Keystore | Resume os dados no celular e usa a API generateContent com chave pessoal cifrada em AES-GCM. |
 | Busca e download de versões | Kotlin Coroutines, API REST do GitHub e HTTPS | Consulta o último release estável e baixa o APK fora da thread da interface. |
 | Instalação | PackageManager, AndroidX FileProvider e instalador do Android | Verifica o pacote e a assinatura e concede ao instalador acesso de leitura ao APK no cache privado. |
 | Testes e distribuição | JUnit 4, Gradle, GitHub Actions, zipalign e apksigner | Executa testes locais, gera o APK e automatiza o alinhamento, a assinatura e a publicação no GitHub Releases. |

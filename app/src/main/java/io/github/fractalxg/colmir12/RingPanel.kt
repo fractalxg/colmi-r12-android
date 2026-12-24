@@ -2,6 +2,9 @@ package io.github.fractalxg.colmir12
 
 import android.app.Activity
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
+internal data class HomeState(
+    val ring: String?, val pulse: Int?, val oxygen: Int?, val stage: Reading?, val action: PanelAction
+)
+
 internal data class PanelAction(val title: String, val enabled: Boolean, val run: () -> Unit)
 internal data class PanelMetric(val title: String, val value: String, val action: PanelAction, val secondary: PanelAction?, val sleep: SleepChartData? = null, val chart: ReadingChartData? = null)
 internal data class PanelSection(val title: String, val metrics: List<PanelMetric>)
@@ -61,12 +68,15 @@ internal fun RingPanel(
     onDismiss: () -> Unit,
     initialSection: String? = null,
     initiallyShowAppearance: Boolean = false,
-    initialMetric: String? = null
+    initialMetric: String? = null,
+    home: HomeState? = null,
+    initiallyAsk: Boolean = false
 ) {
     val context = LocalContext.current
     val appearance = remember(context) { RingAppearance(context) }
     var palette by remember(appearance) { mutableStateOf(appearance.palette) }
     var mini by remember(appearance) { mutableStateOf(appearance.miniMetric) }
+    var ask by rememberSaveable { mutableStateOf(initiallyAsk) }
     var settingsOpen by rememberSaveable { mutableStateOf(initiallyShowAppearance) }
     var sectionTitle by rememberSaveable { mutableStateOf(initialSection ?: sections.firstOrNull()?.title) }
     val area = RingArea.entries.firstOrNull { it.sections.any { title -> title == sectionTitle } } ?: RingArea.HEALTH
@@ -79,8 +89,8 @@ internal fun RingPanel(
         val window = (context as? Activity)?.window
         if (window != null) {
             val bars = WindowCompat.getInsetsController(window, view)
-            bars.isAppearanceLightStatusBars = palette != RingPalette.AMEIXA
-            bars.isAppearanceLightNavigationBars = palette != RingPalette.AMEIXA
+            bars.isAppearanceLightStatusBars = !palette.dark
+            bars.isAppearanceLightNavigationBars = !palette.dark
         }
         onDispose {}
     }
@@ -102,45 +112,69 @@ internal fun RingPanel(
             ) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Meu anel", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
+                        Text("Meu anel", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                        if (battery?.substringBefore('%')?.trim()?.toIntOrNull() in 0..100) {
+                            Text(battery.orEmpty().substringBefore('%') + "%", color = palette.primary,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))
+                        }
                         FilledTonalIconButton(onClick = { settingsOpen = true }, modifier = Modifier.size(48.dp)) {
                             Icon(painterResource(R.drawable.ic_appearance), contentDescription = "Configurações")
                         }
                     }
                 }
                 item {
-                    Surface(color = palette.accent, contentColor = palette.onAccent,
-                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 64.dp, bottomEnd = 32.dp, bottomStart = 12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val action = if (!hasRing) discover else home?.action ?: PanelAction("Iniciar check-up", false) {}
+                    val end = if (palette == RingPalette.MENTA) Color(0xFF88A8F6) else palette.accent.copy(alpha = .85f)
+                    CompositionLocalProvider(LocalContentColor provides palette.onAccent) {
+                        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(palette.accent, end)),
+                            RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("COLMI", style = MaterialTheme.typography.labelLarge, letterSpacing = 2.sp)
-                                    Text("R12", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Black,
-                                        letterSpacing = (-3).sp)
+                                    val mode = when {
+                                        home?.stage != null -> "AO VIVO"
+                                        home?.pulse != null || home?.oxygen != null -> "ÚLTIMA SESSÃO"
+                                        else -> "PULSO E SpO₂"
+                                    }
+                                    Text("COLMI R12   /   $mode", fontSize = 11.sp, letterSpacing = 1.4.sp)
+                                    Text("Check-up", fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
                                 }
-                                RingIllustration(palette, Modifier.size(width = 94.dp, height = 74.dp))
+                                RingIllustration(palette, Modifier.size(72.dp, 56.dp))
                             }
-                            if (battery != null && (battery.substringBefore('%').trim().toIntOrNull() ?: -1) in 0..100) {
-                                Surface(color = palette.onAccent, contentColor = palette.accent, shape = CircleShape) {
-                                    Text("Bateria · " + battery, Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                        style = MaterialTheme.typography.labelMedium)
-                                }
+                            Row(Modifier.fillMaxWidth()) {
+                                CheckValue("Pulso", home?.pulse, "bpm", home?.stage == Reading.HEART)
+                                CheckValue("Oxigênio", home?.oxygen, "%", home?.stage == Reading.OXYGEN)
                             }
                             Text(status, style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            Button(onClick = action.run, enabled = action.enabled, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.onAccent, contentColor = palette.accent)) {
+                                Text(action.title)
+                            }
+                        }
+                    }
+                }
+                item {
+                    Surface(onClick = { ask = true }, shape = RoundedCornerShape(22.dp), color = palette.card) {
+                        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("GEMINI", color = palette.primary, fontSize = 11.sp, letterSpacing = 2.sp)
+                                Text("Perguntar ao histórico", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                                Text("Escolha o período e revise os dados", color = palette.muted, fontSize = 13.sp)
+                            }
+                            Text("↗", color = palette.primary, fontSize = 26.sp)
                         }
                     }
                 }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionButton(if (hasRing) sync else discover, Modifier.weight(1f), primary = true)
-                        ActionButton(if (hasRing) discover else sync, Modifier.weight(1f))
+                        if (hasRing) ActionButton(sync, Modifier.weight(1f))
+                        if (hasRing) ActionButton(discover, Modifier.weight(1f))
+                        else Text("Selecione seu R12 para medir pulso e oxigênio.", color = palette.muted)
                     }
                 }
                 for (device in devices) item { ActionButton(device) }
                 if (stop != null) item { ActionButton(stop, primary = true) }
-                item { ActionButton(background) }
                 if (section != null) {
                     item {
                         Column {
@@ -151,16 +185,12 @@ internal fun RingPanel(
                                         text = { Text(choice.label) })
                                 }
                             }
-                            Column(Modifier.fillMaxWidth().selectableGroup()) {
-                                for (title in area.sections) {
-                                    val active = section.title == title
-                                    Row(Modifier.fillMaxWidth()
-                                        .selectable(active, role = Role.RadioButton, onClick = { sectionTitle = title })
-                                        .heightIn(min = 48.dp),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(active, onClick = null)
-                                        Spacer(Modifier.width(12.dp))
-                                        Text(title, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                            key(area) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (title in area.sections) {
+                                        FilterChip(selected = section.title == title, onClick = { sectionTitle = title },
+                                            label = { Text(title) }, shape = CircleShape)
                                     }
                                 }
                             }
@@ -179,8 +209,11 @@ internal fun RingPanel(
                 item(key = "version") { VersionInfo(updates) }
             }
         }
+        if (ask) key(home?.ring) {
+            HistoryAssistant(home?.ring) { ask = false }
+        }
         if (settingsOpen && dialog == null) {
-            SettingsDialog(updates, palette, mini, { choice ->
+            SettingsDialog(updates, background, palette, mini, { choice ->
                 appearance.palette = choice
                 palette = choice
                 updateRingWidgets(context)
@@ -226,6 +259,14 @@ internal fun RingPanel(
 }
 
 @Composable
+private fun RowScope.CheckValue(label: String, value: Int?, unit: String, active: Boolean) {
+    Column(Modifier.weight(1f)) {
+        Text(if (active) "Medindo…" else label, fontSize = 13.sp)
+        Text("${value ?: "—"} $unit", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun RingIllustration(palette: RingPalette, modifier: Modifier) {
     Canvas(modifier) {
         rotate(-30f) {
@@ -234,7 +275,7 @@ private fun RingIllustration(palette: RingPalette, modifier: Modifier) {
             val oval = Size(size.width * .7f, size.height * .42f)
             val stroke = Stroke(width = size.minDimension * .14f)
             drawOval(palette.onAccent, Offset(left, top + size.height * .12f), oval, style = stroke)
-            drawOval(palette.primary, Offset(left, top), oval, style = stroke)
+            drawOval(palette.onAccent.copy(alpha = .55f), Offset(left, top), oval, style = stroke)
             drawArc(palette.onPrimary, 199f, 64f, false, Offset(left, top), oval,
                 style = Stroke(width = size.minDimension * .035f))
         }
@@ -244,7 +285,7 @@ private fun RingIllustration(palette: RingPalette, modifier: Modifier) {
 @Composable
 private fun MetricCard(metric: PanelMetric, featured: Boolean, palette: RingPalette) {
     Surface(color = if (featured) palette.tint else palette.card, contentColor = palette.ink,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomEnd = 26.dp, bottomStart = 10.dp)) {
+        shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(metric.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val isSleep = metric.title == "Sono"
@@ -295,7 +336,7 @@ private fun VersionInfo(updates: UpdateControls) {
 
 @Composable
 private fun SettingsDialog(
-    updates: UpdateControls,
+    updates: UpdateControls, background: PanelAction,
     palette: RingPalette, mini: MiniMetric, selectPalette: (RingPalette) -> Unit,
     selectMetric: (MiniMetric) -> Unit, close: () -> Unit
 ) {
@@ -305,6 +346,8 @@ private fun SettingsDialog(
             VersionInfo(updates)
             ActionButton(PanelAction(if (updates.checking) "Verificando…" else "Verificar atualizações",
                 !updates.checking, updates.checkNow))
+            HorizontalDivider()
+            ActionButton(background)
             HorizontalDivider()
             Text("Paleta do app e dos widgets", style = MaterialTheme.typography.titleSmall)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
