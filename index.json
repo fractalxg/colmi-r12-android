@@ -1,5 +1,10 @@
 [
   {
+    "sha": "f6b258895a58b4e8a34318be9e7d2fdc8efea152",
+    "subject": "Adiciona análise biométrica local, comparação entre períodos e memória de sessão ao assistente",
+    "date": "2026-12-24T20:08:24-03:00"
+  },
+  {
     "sha": "c009f6299923499dc362fc741eae6d0b8222f9cb",
     "subject": "Atualiza o ícone adaptativo do COLMI R12 para Menta noturna",
     "date": "2026-12-24T19:49:18-03:00"
