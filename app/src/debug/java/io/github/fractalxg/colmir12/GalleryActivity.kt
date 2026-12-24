@@ -27,7 +27,6 @@ class GalleryActivity : ComponentActivity() {
         }
         val fixture = GalleryFixture(screen, state)
         RingAppearance(this).apply {
-            palette = if (state == "dark") RingPalette.AMEIXA else if (state == "light") RingPalette.LAVANDA else RingPalette.MENTA
             miniMetric = MiniMetric.BATTERY
         }
         enableEdgeToEdge()
@@ -88,7 +87,6 @@ class GalleryActivity : ComponentActivity() {
             }
         }.commit()
         RingAppearance(this).apply {
-            palette = RingPalette.LAVANDA
             miniMetric = MiniMetric.BATTERY
         }
         val id = widgetHost.allocateAppWidgetId()

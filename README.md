@@ -20,8 +20,11 @@ Para importar sono, atividade e outras medições já registradas pelo anel, use
 
 1. Na tela inicial, toque em **Perguntar ao histórico**. Você pode consultar a prévia local sem configurar o Gemini.
 2. Escolha hoje ou os últimos 7, 14 ou 30 dias. Filtre por sono e passos, pulso e SpO₂, HRV e estresse ou check-ups. **Tudo** reúne esses grupos.
-3. Para fazer perguntas, cadastre uma chave pessoal da [Gemini API](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use **Gerenciar chave** para substituí-la ou removê-la.
-4. Revise o resumo, escreva a pergunta, autorize o envio e toque em **Enviar**. Por exemplo, “Nos dias em que dormi mais, como variou minha contagem de passos?”
+3. Para fazer perguntas, cadastre uma chave pessoal da [Gemini API](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use o ícone de chave no topo do chat para substituí-la ou removê-la.
+4. Toque em **Revisar dados** e autorize o envio da seleção ao Google. A autorização vale enquanto o chat estiver aberto e você mantiver o mesmo período e assunto.
+5. Toque em uma pergunta rápida para enviá-la imediatamente. Em **Ver todas as perguntas**, você encontra outras sugestões para o assunto e os dias com registros. Para escrever uma pergunta própria, use o campo no rodapé e a seta de envio.
+
+As mensagens aparecem na tela até você fechar o chat ou trocar de período ou assunto. Cada pergunta é independente. Para perguntar sobre uma resposta anterior, inclua o contexto na nova pergunta.
 
 Cada consulta envia ao Google a pergunta e os registros diários exibidos na prévia. O resumo exclui o endereço Bluetooth, o nome do anel e as amostras individuais dos históricos automáticos. Dias sem registros são omitidos. As médias usam apenas as amostras disponíveis e podem representar dias incompletos. As conversas não são arquivadas pelo app.
 
@@ -72,7 +75,7 @@ Para continuar com o painel fechado, toque em **Configurações → Sincronizar 
 
 ## Configurações e widgets
 
-Na tela **Meu anel**, toque na engrenagem para abrir **Configurações**. Em **Paleta do app e dos widgets**, escolha Menta noturna (padrão inspirado no [Fractal Music](https://github.com/fractalxg/fractal-music-android)), Lavanda, Coral, Oceano, Pistache ou Ameixa escura. A escolha fica salva e vale também para os widgets já adicionados.
+O app e os widgets usam o tema único Menta noturna, inspirado no [Fractal Music](https://github.com/fractalxg/fractal-music-android). Na tela **Meu anel**, toque na engrenagem para abrir **Configurações**.
 
 No menu de widgets do Android, procure **COLMI R12 · Mini** (1 × 1), **COLMI R12 · Bateria** (2 × 1) ou **COLMI R12 · Resumo** (4 × 2). Em **Configurações → Leitura do widget 1 × 1**, escolha Bateria, Pulso ou Passos. O Mini começa com a bateria selecionada.
 

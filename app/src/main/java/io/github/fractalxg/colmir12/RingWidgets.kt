@@ -101,7 +101,7 @@ internal fun updateRingWidgets(context: Context) {
 private enum class WidgetLayout { SUMMARY, BATTERY, MINI }
 
 private data class WidgetSnapshot(
-    val palette: RingPalette, val miniMetric: MiniMetric, val miniValue: String,
+    val miniMetric: MiniMetric, val miniValue: String,
     val battery: String, val updated: String, val steps: String,
     val heart: String, val oxygen: String, val sleep: String
 )
@@ -133,7 +133,7 @@ private fun widgetData(snapshots: RingSnapshots, appearance: RingAppearance, lay
         MiniMetric.HEART -> heart?.takeIf { it.isToday() }?.text?.substringBefore(" bpm") ?: "—"
         MiniMetric.STEPS -> steps?.takeIf { it.isToday() }?.text?.substringBefore(" passos") ?: "—"
     }
-    return WidgetSnapshot(appearance.palette, metric, miniValue, batteryValue, timestamp, stepLabel ?: "—",
+    return WidgetSnapshot(metric, miniValue, batteryValue, timestamp, stepLabel ?: "—",
         heart?.text?.substringBefore(" (") ?: "—", oxygen?.text ?: "—", snapshots.read("SYNC_SLEEP")?.text ?: "—")
 }
 
@@ -170,7 +170,7 @@ private open class RingWidget(private val layout: WidgetLayout) : GlanceAppWidge
 
 @Composable
 private fun WidgetContent(data: WidgetSnapshot, layout: WidgetLayout) {
-    val palette = data.palette
+    val palette = RingPalette
     val size = LocalSize.current
     val root = GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(if (layout == WidgetLayout.MINI) 22.dp else 24.dp)
         .background(if (layout == WidgetLayout.SUMMARY) palette.tint else palette.accent)
@@ -196,7 +196,7 @@ private fun WidgetContent(data: WidgetSnapshot, layout: WidgetLayout) {
                 val level = data.battery.removeSuffix("%").trim().toIntOrNull()
                 if (level != null && level in 0..100 && size.height >= 45.dp) {
                     LinearProgressIndicator(level / 100f, GlanceModifier.fillMaxWidth().height(4.dp),
-                        color = accentInk, backgroundColor = ColorProvider(palette.tint))
+                        color = accentInk, backgroundColor = ColorProvider(palette.onAccent.copy(alpha = 0.18f)))
                 }
                 Text(data.updated, style = TextStyle(color = accentInk, fontSize = 10.sp), maxLines = 1)
             }

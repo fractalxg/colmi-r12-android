@@ -4,7 +4,6 @@ import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -74,7 +72,7 @@ internal fun RingPanel(
 ) {
     val context = LocalContext.current
     val appearance = remember(context) { RingAppearance(context) }
-    var palette by remember(appearance) { mutableStateOf(appearance.palette) }
+    val palette = RingPalette
     var mini by remember(appearance) { mutableStateOf(appearance.miniMetric) }
     var ask by rememberSaveable { mutableStateOf(initiallyAsk) }
     var settingsOpen by rememberSaveable { mutableStateOf(initiallyShowAppearance) }
@@ -89,8 +87,8 @@ internal fun RingPanel(
         val window = (context as? Activity)?.window
         if (window != null) {
             val bars = WindowCompat.getInsetsController(window, view)
-            bars.isAppearanceLightStatusBars = !palette.dark
-            bars.isAppearanceLightNavigationBars = !palette.dark
+            bars.isAppearanceLightStatusBars = false
+            bars.isAppearanceLightNavigationBars = false
         }
         onDispose {}
     }
@@ -125,7 +123,7 @@ internal fun RingPanel(
                 }
                 item {
                     val action = if (!hasRing) discover else home?.action ?: PanelAction("Iniciar check-up", false) {}
-                    val end = if (palette == RingPalette.MENTA) Color(0xFF88A8F6) else palette.accent.copy(alpha = .85f)
+                    val end = palette.blue
                     CompositionLocalProvider(LocalContentColor provides palette.onAccent) {
                         Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(palette.accent, end)),
                             RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -160,9 +158,9 @@ internal fun RingPanel(
                             Column(Modifier.weight(1f)) {
                                 Text("GEMINI", color = palette.primary, fontSize = 11.sp, letterSpacing = 2.sp)
                                 Text("Perguntar ao histórico", fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                                Text("Escolha o período e revise os dados", color = palette.muted, fontSize = 13.sp)
+                                Text("Perguntas rápidas ou uma pergunta sua", color = palette.muted, fontSize = 13.sp)
                             }
-                            Text("↗", color = palette.primary, fontSize = 26.sp)
+                            AssistantMark()
                         }
                     }
                 }
@@ -213,11 +211,7 @@ internal fun RingPanel(
             HistoryAssistant(home?.ring) { ask = false }
         }
         if (settingsOpen && dialog == null) {
-            SettingsDialog(updates, background, palette, mini, { choice ->
-                appearance.palette = choice
-                palette = choice
-                updateRingWidgets(context)
-            }, { choice ->
+            SettingsDialog(updates, background, mini, { choice ->
                 appearance.miniMetric = choice
                 mini = choice
                 updateRingWidgets(context)
@@ -337,7 +331,7 @@ private fun VersionInfo(updates: UpdateControls) {
 @Composable
 private fun SettingsDialog(
     updates: UpdateControls, background: PanelAction,
-    palette: RingPalette, mini: MiniMetric, selectPalette: (RingPalette) -> Unit,
+    mini: MiniMetric,
     selectMetric: (MiniMetric) -> Unit, close: () -> Unit
 ) {
     AlertDialog(onDismissRequest = close, title = { Text("Configurações") }, text = {
@@ -349,24 +343,6 @@ private fun SettingsDialog(
             HorizontalDivider()
             ActionButton(background)
             HorizontalDivider()
-            Text("Paleta do app e dos widgets", style = MaterialTheme.typography.titleSmall)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (option in RingPalette.entries) {
-                    val selected = option == palette
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) palette.tint else palette.card)
-                        .selectable(selected, role = Role.RadioButton, onClick = { selectPalette(option) })
-                        .heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.clip(CircleShape)) {
-                            for (color in listOf(option.primary, option.accent, option.tint)) {
-                                Spacer(Modifier.size(width = 12.dp, height = 24.dp).background(color))
-                            }
-                        }
-                        Text(option.label, Modifier.weight(1f).padding(horizontal = 10.dp))
-                        RadioButton(selected, onClick = null)
-                    }
-                }
-            }
             Text("Leitura do widget 1 × 1", style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = 6.dp))
             Column(Modifier.selectableGroup()) {

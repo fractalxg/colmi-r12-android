@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (consumeUpdateRequest(intent)) updateRequest = System.nanoTime()
         enableEdgeToEdge()
+        RingAppearance(this).migrateTheme(this)
         restoreRing()
         showSavedReadings()
         backgroundEnabled = snapshots.backgroundEnabled

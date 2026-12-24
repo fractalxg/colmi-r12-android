@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "locale": "pt-BR",
-  "theme": "Menta noturna no painel, Lavanda no cenário claro e Ameixa no escuro",
+  "theme": "Menta noturna",
   "viewport": {
     "width": 1080,
     "height": 2400,
@@ -464,11 +464,7 @@
       ],
       "scenarios": [
         {
-          "id": "light",
-          "expect": "Paleta do app e dos widgets"
-        },
-        {
-          "id": "dark",
+          "id": "settings",
           "expect": "Configurações"
         }
       ]
