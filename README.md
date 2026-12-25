@@ -19,10 +19,14 @@ Para importar sono, atividade e outras medições já registradas pelo anel, use
 ## Perguntas sobre o histórico
 
 1. Na tela inicial, toque em **Perguntar ao histórico**. Você pode consultar a prévia local sem configurar o assistente.
-2. Escolha hoje ou os últimos 7, 14 ou 30 dias. Filtre por sono e passos, pulso e SpO₂, HRV e estresse ou check-ups. **Tudo** reúne esses grupos.
+2. Toque em **Ver análise local sem enviar**. Escolha hoje ou os últimos 7, 14 ou 30 dias. Filtre por sono e passos, pulso e SpO₂, HRV e estresse ou check-ups. **Tudo** reúne esses grupos.
 3. Abra **Comparações e tendências** para ler a análise calculada no aparelho e **Revisar dados** para conferir os registros diários. A opção **Análise pessoal** vem ativada. Desative-a se preferir enviar apenas os resumos diários como dados do anel.
 4. Para fazer perguntas, cadastre uma chave pessoal da [API de IA](https://ai.google.dev/gemini-api/docs/api-key) e toque em **Salvar chave**. Use o ícone de chave no topo do chat para substituí-la ou removê-la.
 5. Autorize o envio ao Google e toque em uma pergunta rápida para enviá-la imediatamente. Para escrever uma pergunta própria, use o campo no rodapé e a seta de envio.
+
+O chat começa sem anexos e sem busca. Na cota gratuita, use perguntas gerais sem dados sensíveis. A análise local continua disponível e o assistente não vê esse painel. Para uma análise personalizada, confira os termos do plano antes de ativar **Incluir histórico do anel**.
+
+O assistente pode explorar hipóteses, exceções e fatores que você descreve na conversa. Ele adapta o formato à pergunta. **Pesquisar na web** permite consultar fontes externas e exibe os links retornados quando disponíveis. No [modelo utilizado](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite), a busca requer faturamento e pode gerar custos. O Google retém perguntas, contexto e respostas da busca por 30 dias conforme [os termos](https://ai.google.dev/gemini-api/terms#grounding-with-google-search).
 
 ### Como interpretar a análise pessoal
 
@@ -38,15 +42,17 @@ Os cálculos usam o histórico local do anel selecionado. Cada dia com dados tem
 
 O app relaciona sono com passos, pulso, HRV e estresse, além de HRV com estresse e pulso com SpO₂ mínima. Os check-ups usam o último registro válido de cada dia e formam um par separado de pulso e SpO₂. O filtro de assunto limita as medidas usadas. Selecione **Tudo** para cruzar assuntos.
 
+O painel também compara médias de segunda a sexta e de sábado a domingo, excluindo hoje e exigindo ao menos dois dias por grupo. Passos e estresse são cruzados com o sono registrado na data seguinte, com pelo menos cinco pares válidos.
+
 Uma correlação positiva indica que os valores tendem a subir ou cair juntos. Uma negativa indica variação em sentidos opostos. Os resultados são exploratórios, sobretudo com poucos dias. Eles não demonstram causa, significância estatística ou condição clínica. A referência descreve seu histórico pessoal.
 
 ### Memória e controle dos dados
 
-Para continuar uma conversa, pergunte “Como meu pulso mudou em relação à semana anterior?” e depois “E como isso se compara à minha referência?”. O app inclui até **quatro pares anteriores de pergunta e resposta** bem-sucedidos na próxima consulta. As respostas anteriores ajudam a interpretar a pergunta. Os registros selecionados continuam sendo a fonte das medições.
+Para continuar uma conversa, pergunte “Como meu pulso mudou em relação à semana anterior?” e depois “E como isso se compara à minha referência?”. O app inclui até **quatro pares anteriores de pergunta e resposta** bem-sucedidos na próxima consulta. Para consultas que usaram a busca, apenas a pergunta volta ao contexto. Alterar o envio de histórico ou a busca reinicia a conversa. As respostas anteriores ajudam a interpretar a pergunta. Os registros selecionados continuam sendo a fonte das medições.
 
 **Limpar conversa** apaga as mensagens da sessão e retira a autorização de envio. Fechar o chat, trocar o anel, o período ou o assunto, alterar a chave ou ligar e desligar a análise também reinicia a conversa. O app não salva as mensagens em disco. Limpar a sessão não apaga dados já enviados ao provedor.
 
-Cada envio inclui a pergunta, o contexto recente e os resumos diários selecionados. Com a análise ativada, inclui também as estatísticas exibidas em **Comparações e tendências**, com agregados dos períodos anteriores. O resumo exclui o endereço Bluetooth, o nome do anel e as amostras individuais dos históricos automáticos.
+Cada envio inclui a pergunta e o contexto recente. Somente **Incluir histórico do anel** anexa os resumos diários selecionados. Com a análise ativada, inclui também as estatísticas exibidas em **Comparações e tendências**, com agregados dos períodos anteriores. O resumo exclui o endereço Bluetooth, o nome do anel e as amostras individuais dos históricos automáticos.
 
 **Privacidade** — Dados do anel podem ser sensíveis. [Os termos do Google](https://ai.google.dev/gemini-api/terms) orientam a não enviar dados pessoais, confidenciais ou sensíveis aos serviços gratuitos. Use uma conta e um plano adequados e confira a cobrança antes do envio. Evite incluir identificadores na pergunta. As respostas podem conter erros e não substituem orientação médica.
 

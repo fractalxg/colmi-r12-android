@@ -70,7 +70,7 @@ internal fun analyzeHistory(days: Int, topic: Topic, today: LocalDate,
             for ((measure, value) in reading.values) series.getOrPut(measure) { mutableMapOf() }[date] = value
             reading.text
         }
-        if (date >= start && parts.isNotEmpty()) lines.add("$date · " + parts.joinToString(" · "))
+        if (date >= start && parts.isNotEmpty()) lines.add("$date · ${date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale("pt", "BR"))} · " + parts.joinToString(" · "))
     }
     if (lines.isEmpty()) return Analysis("", "", 0)
     val current = series.mapValues { (_, data) -> data.filterKeys { it >= start } }
@@ -85,6 +85,11 @@ internal fun analyzeHistory(days: Int, topic: Topic, today: LocalDate,
             val mean = data.values.average()
             appendLine()
             appendLine("${measure.label} (${measure.unit})")
+            val (week, weekend) = data.entries.filter { it.key < today }.partition { it.key.dayOfWeek.value <= 5 }
+            if (week.size >= 2 && weekend.size >= 2) {
+                appendLine("Seg–sex ${week.map { it.value }.average().display()} (${week.size} dias) · " +
+                    "sáb–dom ${weekend.map { it.value }.average().display()} (${weekend.size} dias)")
+            }
             appendLine("Média atual ${mean.display()} · ${data.size}/$days dias")
             if (previous.isNotEmpty()) {
                 val prior = previous.values.average()
@@ -105,7 +110,12 @@ internal fun analyzeHistory(days: Int, topic: Topic, today: LocalDate,
                 val (r, n) = pearson(current[a].orEmpty(), current[b].orEmpty()) ?: return@mapNotNull null
                 "${a.label} × ${b.label} · r = ${r.display()} · $n dias em comum"
             }
-            append(correlations.joinToString("\n").ifEmpty { "São necessários 5 dias em comum e variação nas duas medidas." })
+            val nextSleep = current[Measure.SLEEP].orEmpty().mapKeys { it.key.minusDays(1) }
+            val delayed = listOf(Measure.STEPS, Measure.STRESS).mapNotNull { measure ->
+                val (r, n) = pearson(current[measure].orEmpty(), nextSleep) ?: return@mapNotNull null
+                "${measure.label} × sono registrado no dia seguinte · r = ${r.display()} · $n pares"
+            }
+            append((correlations + delayed).joinToString("\n").ifEmpty { "São necessários 5 dias em comum e variação nas duas medidas." })
         }
     }
     return Analysis(lines.joinToString("\n"), report.trim(), lines.size)

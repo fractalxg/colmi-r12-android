@@ -1,23 +1,30 @@
 package io.github.fractalxg.colmir12
 
+import org.json.JSONObject
 import org.junit.Test
 
 class HealthReplyTest {
-    @Test fun requestsThreeRequiredSections() {
-        val config = geminiRequest("Como variou?", "Pulso médio 85,19 bpm").getJSONObject("generationConfig")
-        check(config.getString("responseMimeType") == "application/json")
-        val required = config.getJSONObject("responseSchema").getJSONArray("required")
-        check((0 until required.length()).map { required.getString(it) } == listOf("resumo", "significado", "sugestao"))
+    @Test fun generalQuestionsExcludeHistoryAndPrivateTurns() {
+        val prior = listOf(Exchange("privado", "privado"), Exchange("geral", "resposta", sharedHistory = false))
+        val request = geminiRequest("Por quê?", "privado", prior, shareHistory = false)
+        check("privado" !in request.getJSONArray("contents").toString())
+        check("geral" in request.toString() && !request.has("tools"))
+        check(request.optJSONObject("generationConfig")?.has("responseSchema") != true)
     }
 
-    @Test fun keepsParagraphsInReadingOrderForFollowUps() {
-        val reply = parseHealthReply("""{"sugestao":"Compare dias parecidos.","resumo":" 85,19 bpm ","significado":"Sua média subiu um pouco."}""")
-        check(reply.asText() == "85,19 bpm\n\nSua média subiu um pouco.\n\nCompare dias parecidos.")
+    @Test fun searchIsOptionalAndDoesNotImplyResults() {
+        val request = geminiRequest("Estudos?", "", web = true, shareHistory = false)
+        check(request.getJSONArray("tools").getJSONObject(0).has("googleSearch"))
+        val json = JSONObject("""{"candidates":[{"content":{"parts":[{"thought":true,"text":"hidden"},{"text":"A\n\nB"}]}}]}""")
+        val result = parseAnswer("?", json, true)
+        check(result.answer == "A\n\nB" && result.search?.used == false)
     }
 
-    @Test fun neverDisplaysBrokenJsonOrEmptySuggestions() {
-        for (raw in listOf("{", """{"resumo":"A","significado":"B"}""", """{"resumo":"A","significado":"B","sugestao":" "}""")) {
-            check(runCatching { parseHealthReply(raw) }.exceptionOrNull() is AssistantError)
-        }
+    @Test fun sourcesAreUniqueAndHttpsOnly() {
+        val json = JSONObject("""{"candidates":[{"content":{"parts":[{"text":"A"}]},
+            "groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.org"}},
+            {"web":{"uri":"https://example.org"}},{"web":{"uri":"javascript:alert(1)"}}]}}]}""")
+        val evidence = requireNotNull(parseAnswer("?", json, true).search)
+        check(evidence.used && evidence.sources.single().title == "example.org")
     }
 }

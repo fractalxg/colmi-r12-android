@@ -29,6 +29,16 @@ class HistoryDigestTest {
         check(runCatching { geminiRequest("Teste", "") }.isFailure)
     }
 
+    @Test fun pairsActivityWithNextWakeDateAndOmitsTodayFromWeekdayGroups() {
+        val result = analyzeHistory(7, Topic.ROUTINE, today) { metric, day ->
+            val i = LocalDate.parse(day).toEpochDay() - today.toEpochDay() + 6
+            if (i < 0) null else if (metric == "STEPS") record(metric, "${100 + i * i} passos")
+            else record(metric, "").copy(sleep = listOf(SleepChartData("", listOf(2 to (300 + (i - 1) * (i - 1)).toInt()))))
+        }
+        check("Passos × sono registrado no dia seguinte · r = 1 · 6 pares" in result.statistics)
+        check("(4 dias) · sáb–dom" in result.statistics)
+    }
+
     @Test fun excludesAwakeTimeAndKeepsStepTotal() {
         val sleep = SleepChartData("", listOf(2 to 120, 3 to 60, 4 to 30, 5 to 20))
         check(dailyReading("SLEEP", record("SLEEP", "").copy(sleep = listOf(sleep)))?.text == "sono 210 min")

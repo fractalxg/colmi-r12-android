@@ -44,11 +44,14 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
     var question by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var includeStats by remember { mutableStateOf(true) }
-    val messages = remember(days, topic, includeStats) { mutableStateListOf<Exchange>() }
+    var web by remember { mutableStateOf(false) }
+    var shareHistory by remember { mutableStateOf(false) }
+    var exploreLocal by remember { mutableStateOf(false) }
+    val messages = remember(days, topic, includeStats, web, shareHistory) { mutableStateListOf<Exchange>() }
     var expanded by remember(days, topic) { mutableStateOf(false) }
     var statsOpen by remember(days, topic) { mutableStateOf(false) }
     var previewOpen by remember(days, topic) { mutableStateOf(false) }
-    var consent by remember(days, topic, includeStats) { mutableStateOf(false) }
+    var consent by remember(days, topic, includeStats, web, shareHistory) { mutableStateOf(false) }
     val scroll = key(days, topic) { rememberScrollState() }
     val analysis by key(days, topic) {
         val period = days
@@ -86,10 +89,23 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
         }
     }
     val preview = analysis?.preview(includeStats).orEmpty()
-    val ready = !busy && !edit && saved && consent && preview.isNotBlank()
+    val ready = !busy && !edit && saved && consent && (!shareHistory || preview.isNotBlank())
     val singleDay = analysis?.count == 1
-    val prompts = remember(topic, days, singleDay, includeStats) {
+    val prompts = remember(topic, days, singleDay, includeStats, web, shareHistory) {
         buildList {
+            if (!shareHistory) {
+                add(QuickQuestion(R.drawable.ic_chat_sleep, "O que os estudos mostram sobre cafeína à tarde e sono?"))
+                add(QuickQuestion(R.drawable.ic_chat_pulse, "O que pode alterar a HRV mesmo sem mudanças no treino?"))
+                add(QuickQuestion(R.drawable.ic_chat_trend, "Como distinguir uma mudança real de uma variação do sensor?"))
+                return@buildList
+            }
+            add(QuickQuestion(R.drawable.ic_chat_trend, "Que padrão pouco óbvio aparece aqui? Procure também um contraexemplo."))
+            if (web) add(QuickQuestion(R.drawable.ic_chat_calendar, "O que pesquisas científicas ajudam a explicar sobre o que mudou neste período?"))
+            if (days >= 7 && !singleDay) {
+                add(QuickQuestion(R.drawable.ic_chat_steps, "O que muda entre dias de semana e fins de semana?"))
+                if (topic == Topic.ALL || topic == Topic.ROUTINE)
+                    add(QuickQuestion(R.drawable.ic_chat_sleep, "Depois dos dias em que caminhei mais, dormi mais ou menos?"))
+            }
             if (includeStats) {
                 add(QuickQuestion(R.drawable.ic_chat_calendar, "Como as médias se comparam ao período anterior?"))
                 add(QuickQuestion(R.drawable.ic_chat_pulse, "Como estou em relação à minha referência pessoal?"))
@@ -112,8 +128,8 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
         messages.add(Exchange(prompt, null))
         scope.launch {
             try {
-                val response = withContext(Dispatchers.IO) { askGemini(vault.read(), prompt, preview, memory) }
-                messages[index] = Exchange(prompt, response.asText(), sections = response)
+                val response = withContext(Dispatchers.IO) { askGemini(vault.read(), prompt, if (shareHistory) preview else "", memory, web, shareHistory) }
+                messages[index] = response
             } catch (e: CancellationException) {
                 throw e
             } catch (failure: Exception) {
@@ -175,67 +191,90 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                     } else if (!saved) {
                         FilledTonalButton(onClick = { edit = true }) { Text("Adicionar chave da API") }
                     }
-                    Text("Período até hoje", style = MaterialTheme.typography.labelLarge, color = RingPalette.muted)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (n in listOf(1, 7, 14, 30)) FilterChip(days == n, { days = n },
-                            { Text(if (n == 1) "Hoje" else "$n dias") }, enabled = !busy, shape = CircleShape)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pesquisar na web", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        Switch(web, { web = it }, enabled = !busy)
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (item in Topic.entries) FilterChip(topic == item, { topic = item },
-                            { Text(item.label) }, enabled = !busy, shape = CircleShape)
+                    if (web) Text("O Google pode pesquisar quando necessário e guardar a pergunta, o contexto e a resposta por 30 dias. A busca pode gerar custos. Desative o histórico para pesquisar sem enviar medições.",
+                        style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Incluir histórico do anel", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        Switch(shareHistory, { shareHistory = it }, enabled = !busy && ring != null)
                     }
-                    when {
-                        ring == null -> Text("Selecione um anel na tela inicial para consultar seu histórico.")
-                        analysis == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                        preview.isBlank() -> Text("Sem registros. Escolha outro período, faça um check-up ou sincronize o anel.")
-                        else -> {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Análise pessoal", fontWeight = FontWeight.Bold)
-                                    Text("Incluir comparação, referência dos 30 dias anteriores e estatísticas locais.",
-                                        style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
+                    if (messages.isNotEmpty()) Text("Mudar as opções de envio ou os filtros reinicia a conversa.",
+                        style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
+                    Text("Na API gratuita, use perguntas gerais e evite dados pessoais ou de saúde. A busca exige faturamento. Para enviar o histórico, confira os termos do seu plano.",
+                        style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
+                    if (!shareHistory && ring != null) {
+                        TextButton(onClick = { exploreLocal = !exploreLocal }) {
+                            Text(if (exploreLocal) "Ocultar análise local" else "Ver análise local sem enviar")
+                        }
+                    }
+                    if (shareHistory || exploreLocal) {
+                        Text("Período até hoje", style = MaterialTheme.typography.labelLarge, color = RingPalette.muted)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (n in listOf(1, 7, 14, 30)) FilterChip(days == n, { days = n },
+                                { Text(if (n == 1) "Hoje" else "$n dias") }, enabled = !busy, shape = CircleShape)
+                        }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (item in Topic.entries) FilterChip(topic == item, { topic = item },
+                                { Text(item.label) }, enabled = !busy, shape = CircleShape)
+                        }
+                        when {
+                            ring == null -> Text("Selecione um anel na tela inicial para consultar seu histórico.")
+                            analysis == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                            preview.isBlank() -> Text("Sem registros. Escolha outro período, faça um check-up ou sincronize o anel.")
+                            else -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Análise pessoal", fontWeight = FontWeight.Bold)
+                                        Text("Incluir comparação, referência dos 30 dias anteriores e estatísticas locais.",
+                                            style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
+                                    }
+                                    Switch(checked = includeStats, onCheckedChange = { includeStats = it }, enabled = !busy)
                                 }
-                                Switch(checked = includeStats, onCheckedChange = { includeStats = it }, enabled = !busy)
-                            }
-                            if (includeStats) {
-                                Surface(onClick = { statsOpen = !statsOpen }, color = RingPalette.tint,
+                                if (includeStats) {
+                                    Surface(onClick = { statsOpen = !statsOpen }, color = RingPalette.tint,
+                                        shape = RoundedCornerShape(18.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                ChatIcon(R.drawable.ic_chat_trend)
+                                                Text("Comparações e tendências", Modifier.weight(1f).padding(horizontal = 10.dp),
+                                                    color = RingPalette.primary, fontWeight = FontWeight.Bold)
+                                                ChatIcon(if (statsOpen) R.drawable.ic_chat_up else R.drawable.ic_chat_down)
+                                            }
+                                            if (statsOpen) SelectionContainer {
+                                                Text(analysis?.statistics.orEmpty(), Modifier.padding(top = 12.dp),
+                                                    style = MaterialTheme.typography.bodyMedium)
+                                            }
+                                        }
+                                    }
+                                }
+                                Surface(onClick = { previewOpen = !previewOpen }, color = RingPalette.card,
                                     shape = RoundedCornerShape(18.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            ChatIcon(R.drawable.ic_chat_trend)
-                                            Text("Comparações e tendências", Modifier.weight(1f).padding(horizontal = 10.dp),
-                                                color = RingPalette.primary, fontWeight = FontWeight.Bold)
-                                            ChatIcon(if (statsOpen) R.drawable.ic_chat_up else R.drawable.ic_chat_down)
+                                            ChatIcon(R.drawable.ic_chat_calendar)
+                                            val count = analysis?.count ?: 0
+                                            Text("Revisar dados · $count " + if (count == 1) "dia" else "dias",
+                                                Modifier.weight(1f).padding(horizontal = 10.dp))
+                                            ChatIcon(if (previewOpen) R.drawable.ic_chat_up else R.drawable.ic_chat_down)
                                         }
-                                        if (statsOpen) SelectionContainer {
-                                            Text(analysis?.statistics.orEmpty(), Modifier.padding(top = 12.dp),
-                                                style = MaterialTheme.typography.bodyMedium)
-                                        }
+                                        if (previewOpen) Text(analysis?.daily.orEmpty(), Modifier.padding(top = 12.dp),
+                                            style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                            }
-                            Surface(onClick = { previewOpen = !previewOpen }, color = RingPalette.card,
-                                shape = RoundedCornerShape(18.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        ChatIcon(R.drawable.ic_chat_calendar)
-                                        val count = analysis?.count ?: 0
-                                        Text("Revisar dados · $count " + if (count == 1) "dia" else "dias",
-                                            Modifier.weight(1f).padding(horizontal = 10.dp))
-                                        ChatIcon(if (previewOpen) R.drawable.ic_chat_up else R.drawable.ic_chat_down)
-                                    }
-                                    if (previewOpen) Text(analysis?.daily.orEmpty(), Modifier.padding(top = 12.dp),
-                                        style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            if (!consent) Text("Para dados sensíveis, use uma conta Google com faturamento ativo. A API pode gerar custos.",
-                                style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(consent, { consent = it }, enabled = !busy && saved && !edit)
-                                Text("Autorizo enviar ao Google os dados selecionados, a análise se ativada, minha pergunta e até $MEMORY_LIMIT perguntas e respostas anteriores.",
-                                    style = MaterialTheme.typography.bodyMedium)
                             }
                         }
+                    }
+                    if (!consent) Text("Para dados sensíveis, use uma conta Google com faturamento ativo. A API pode gerar custos.",
+                        style = MaterialTheme.typography.bodySmall, color = RingPalette.muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(consent, { consent = it }, enabled = !busy && saved && !edit && (!shareHistory || preview.isNotBlank()))
+                        Text("Autorizo o envio ao Google da pergunta e do contexto recente" +
+                            (if (shareHistory) ", incluindo os dados selecionados" else ", sem anexar o histórico do anel") +
+                            (if (web) ", com pesquisa na web." else "."),
+                            style = MaterialTheme.typography.bodyMedium)
                     }
                     for (exchange in messages) {
                         Surface(Modifier.align(Alignment.End).padding(start = 36.dp),
@@ -250,11 +289,14 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                         Surface(color = RingPalette.card, shape = RoundedCornerShape(4.dp, 20.dp, 20.dp, 20.dp)) {
                             Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                                 if (exchange.answer == null) {
-                                    Text("Analisando seus registros…")
+                                    Text(if (web) "Consultando o assistente com acesso à web…" else "Preparando resposta…")
                                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
-                                } else if (exchange.sections != null) {
-                                    ReplyCard(exchange.sections)
-                                } else SelectionContainer { Text(exchange.answer) }
+                                } else {
+                                    SelectionContainer {
+                                        Text(exchange.answer, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+                                    }
+                                    exchange.search?.let { SearchSources(it) }
+                                }
                             }
                         }
                     }
@@ -272,7 +314,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                         Text("O que você quer saber?", fontWeight = FontWeight.Bold, fontSize = 22.sp)
                         Text(when {
                             !saved -> "Salve a chave para ativar as perguntas."
-                            preview.isBlank() -> "As perguntas ficam disponíveis quando há registros."
+                            shareHistory && preview.isBlank() -> "As perguntas ficam disponíveis quando há registros."
                             !consent -> "Autorize o envio acima para ativar as perguntas."
                             else -> "Toque em uma pergunta para enviar."
                         }, color = RingPalette.muted)
@@ -305,7 +347,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(question, { question = it.take(600) }, modifier = Modifier.weight(1f),
-                        placeholder = { Text("Pergunte sobre seus dados") }, maxLines = 4,
+                        placeholder = { Text("Pergunte ou conte algo da sua rotina") }, maxLines = 4,
                         shape = RoundedCornerShape(24.dp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = {
                             if (ready && question.isNotBlank()) { focus.clearFocus(); send(question.trim(), true) }
@@ -331,25 +373,5 @@ internal fun AssistantMark() {
     Box(Modifier.size(38.dp).background(Brush.linearGradient(listOf(RingPalette.primary, RingPalette.blue)), CircleShape),
         contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_chat_spark), null, tint = RingPalette.page)
-    }
-}
-
-@Composable
-private fun ReplyCard(reply: HealthReply) {
-    SelectionContainer {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(reply.summary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("O que isso significa", color = RingPalette.primary, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() })
-                Text(reply.meaning, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
-            }
-            Column(Modifier.fillMaxWidth().background(RingPalette.tint, RoundedCornerShape(14.dp)).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Uma ideia para você", color = RingPalette.primary, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() })
-                Text(reply.suggestion, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
-            }
-        }
     }
 }
