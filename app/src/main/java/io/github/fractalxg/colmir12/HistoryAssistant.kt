@@ -113,7 +113,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
         scope.launch {
             try {
                 val response = withContext(Dispatchers.IO) { askGemini(vault.read(), prompt, preview, memory) }
-                messages[index] = Exchange(prompt, response)
+                messages[index] = Exchange(prompt, response.asText(), sections = response)
             } catch (e: CancellationException) {
                 throw e
             } catch (failure: Exception) {
@@ -123,7 +123,7 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
         }
     }
 
-    LaunchedEffect(messages.size, messages.lastOrNull()?.answer) {
+    LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             withFrameNanos { }
             scroll.animateScrollTo(scroll.maxValue)
@@ -252,6 +252,8 @@ internal fun HistoryAssistant(ring: String?, close: () -> Unit) {
                                 if (exchange.answer == null) {
                                     Text("Analisando seus registros…")
                                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
+                                } else if (exchange.sections != null) {
+                                    ReplyCard(exchange.sections)
                                 } else SelectionContainer { Text(exchange.answer) }
                             }
                         }
@@ -329,5 +331,25 @@ internal fun AssistantMark() {
     Box(Modifier.size(38.dp).background(Brush.linearGradient(listOf(RingPalette.primary, RingPalette.blue)), CircleShape),
         contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_chat_spark), null, tint = RingPalette.page)
+    }
+}
+
+@Composable
+private fun ReplyCard(reply: HealthReply) {
+    SelectionContainer {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(reply.summary, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("O que isso significa", color = RingPalette.primary, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() })
+                Text(reply.meaning, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+            }
+            Column(Modifier.fillMaxWidth().background(RingPalette.tint, RoundedCornerShape(14.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Uma ideia para você", color = RingPalette.primary, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() })
+                Text(reply.suggestion, style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+            }
+        }
     }
 }
